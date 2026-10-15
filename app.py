@@ -1156,6 +1156,9 @@ def gc_preview_view(gc: dict, unregistered: list[Path]) -> dict:
         "git_checkouts": git_checkouts,
         "git_checkout_count": sum(g["count"] for g in git_checkouts),
         "git_mirrors": gc["git_mirrors"],
+        "git_mirror_count": gc.get("git_mirror_count", len(gc["git_mirrors"])),
+        "hash_files": gc.get("hash_files", 0),
+        "hosted_meta_files": gc.get("hosted_meta_files", 0),
         "largest_hosted": [
             {"name": h["name"], "size_h": human_size(h["size"])} for h in gc.get("largest_hosted", [])
         ],

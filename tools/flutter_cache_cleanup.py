@@ -156,7 +156,9 @@ def parse_gc_output(text: str, cache: Path | None = None) -> dict:
     hosted: dict[str, list[str]] = {}
     git_checkouts: dict[str, list[str]] = {}
     git_mirrors: list[str] = []
+    git_mirror_count = 0
     hash_files = 0
+    hosted_meta_files = 0
     other: list[str] = []
 
     for entry in entries:
@@ -167,7 +169,9 @@ def parse_gc_output(text: str, cache: Path | None = None) -> dict:
             continue
         if len(parts) >= 3 and parts[0] == "hosted":
             match = HOSTED_ENTRY_PATTERN.match(parts[2])
-            if match:
+            if parts[2] == ".cache":
+                hosted_meta_files += 1
+            elif match:
                 hosted.setdefault(match.group("name"), []).append(match.group("version"))
             else:
                 other.append(str(entry))
@@ -175,6 +179,7 @@ def parse_gc_output(text: str, cache: Path | None = None) -> dict:
             hash_files += 1
         elif len(parts) >= 3 and parts[0] == "git" and parts[1] == "cache":
             match = GIT_ENTRY_PATTERN.match(parts[2])
+            git_mirror_count += 1
             git_mirrors.append(match.group("name") if match else parts[2])
         elif len(parts) >= 2 and parts[0] == "git":
             match = GIT_ENTRY_PATTERN.match(parts[1])
@@ -192,7 +197,9 @@ def parse_gc_output(text: str, cache: Path | None = None) -> dict:
         "hosted": hosted,
         "git_checkouts": git_checkouts,
         "git_mirrors": sorted(set(git_mirrors)),
+        "git_mirror_count": git_mirror_count,
         "hash_files": hash_files,
+        "hosted_meta_files": hosted_meta_files,
         "other": other,
     }
 

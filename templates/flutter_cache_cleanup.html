@@ -62,7 +62,7 @@
 {% if preview %}
 <div class="result">
   <h2>Akan dihapus &middot; {{ preview.total_size_h }}{% if preview.recover %} (kata dart: {{ preview.recover }}){% endif %}</h2>
-  <p>{{ preview.entry_count }} entri: {{ preview.hosted_version_count }} versi paket hosted, {{ preview.git_checkout_count }} checkout git, {{ preview.git_mirrors|length }} mirror git.</p>
+  <p>{{ preview.entry_count }} entri: {{ preview.hosted_version_count }} versi paket hosted, {{ preview.git_checkout_count }} checkout git, {{ preview.git_mirror_count }} mirror git, {{ preview.hash_files }} berkas hash, {{ preview.hosted_meta_files }} berkas metadata.</p>
 
   <h3>Proyek yang dikenali dart ({{ preview.active_projects|length }})</h3>
   <ul class="file-list">
