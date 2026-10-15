@@ -55,8 +55,21 @@ while port_busy "$PORT"; do
   fi
 done
 
+URL="http://127.0.0.1:$PORT"
 echo ""
-echo "Jalan di http://127.0.0.1:$PORT"
-open "http://127.0.0.1:$PORT" 2>/dev/null &
+echo "Menyalakan server di $URL (browser dibuka otomatis kalau sudah siap)..."
+
+# tunggu server beneran jawab, baru buka browser (maks ~60 detik)
+(
+  for _ in $(seq 1 120); do
+    if curl -s -o /dev/null --max-time 1 "$URL"; then
+      open "$URL" 2>/dev/null
+      exit 0
+    fi
+    sleep 0.5
+  done
+) &
+WATCHER=$!
+trap 'kill "$WATCHER" 2>/dev/null' EXIT
 
 PORT="$PORT" python app.py
