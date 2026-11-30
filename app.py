@@ -39,6 +39,7 @@ def inject_registry():
         "active_tool": tool,
         "active_category": registry.active_category(request.endpoint, tool),
         "tool_count": len(registry.all_tools()),
+        "cross_listed": registry.cross_listed,
         "tool_url": lambda t: url_for(t["endpoint"], **t["params"]),
     }
 

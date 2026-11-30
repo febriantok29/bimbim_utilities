@@ -111,6 +111,11 @@ def all_tools() -> list[dict]:
     return [t for c in CATEGORIES for t in c["tools"]]
 
 
+def cross_listed(category_key: str) -> list[dict]:
+    """Tool dari kategori lain yang juga ditampilkan di kategori ini (field also_in)."""
+    return [t for t in all_tools() if category_key in t["also_in"]]
+
+
 def active_tool(endpoint: str | None, args) -> dict | None:
     """Tool yang cocok dengan halaman saat ini; yang punya params (mis. ?mode=compress) dicek dulu."""
     if not endpoint:
