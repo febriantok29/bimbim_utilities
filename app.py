@@ -95,6 +95,16 @@ def human_size(n: int) -> str:
     return f"{n:.0f}TB"
 
 
+def form_int(name: str, minimum: int, maximum: int | None, label: str) -> int | None:
+    """Field angka opsional dari form: kosong -> None, tidak valid -> ValueError berisi pesan untuk flash."""
+    raw = request.form.get(name, "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or int(raw) < minimum or (maximum is not None and int(raw) > maximum):
+        raise ValueError(f"{label} harus angka {minimum}-{maximum}." if maximum else f"{label} harus angka minimal {minimum}.")
+    return int(raw)
+
+
 def parse_int_list(raw: str) -> list[int]:
     return [int(p.strip()) for p in raw.replace(",", " ").split() if p.strip()]
 
@@ -204,19 +214,27 @@ def csv_merger_page():
 # ---------------- Image converter ----------------
 @app.route("/image-converter", methods=["GET", "POST"])
 def image_converter_page():
+    # ?mode=compress hanya memilih preset tampilan; mesin dan endpoint-nya sama dengan convert
+    mode = "compress" if (request.form.get("mode") or request.args.get("mode")) == "compress" else "convert"
     if request.method == "GET":
-        return render_template("image_converter.html")
+        return render_template("image_converter.html", mode=mode)
 
+    back = redirect(url_for("image_converter_page", mode=mode))
     files = [f for f in request.files.getlist("images") if f.filename]
-    target_format = request.form.get("target_format", "jpg").strip().lower()
+    target_format = request.form.get("target_format", "keep" if mode == "compress" else "jpg").strip().lower()
     if not files:
         flash("Pilih minimal 1 gambar.")
-        return redirect(url_for("image_converter_page"))
-    max_kb_raw = request.form.get("max_kb", "").strip()
-    if max_kb_raw and (not max_kb_raw.isdigit() or int(max_kb_raw) < 10):
-        flash("Ukuran maks harus angka minimal 10 KB.")
-        return redirect(url_for("image_converter_page"))
-    max_kb = int(max_kb_raw) if max_kb_raw else None
+        return back
+    if target_format != "keep" and target_format not in image_converter.FORMAT_MAP:
+        flash("Format tujuan tidak dikenal.")
+        return back
+    try:
+        max_kb = form_int("max_kb", 10, None, "Ukuran maks (KB)")
+        quality = form_int("quality", 1, 100, "Kualitas") if mode == "compress" else None
+        max_side = form_int("max_side", 50, None, "Sisi terpanjang maks (px)") if mode == "compress" else None
+    except ValueError as e:
+        flash(str(e))
+        return back
 
     tmpdir = tempfile.TemporaryDirectory()
     input_dir = Path(tmpdir.name) / "input"
@@ -225,27 +243,28 @@ def image_converter_page():
 
     source_extensions = set()
     for f in files:
-        f.save(input_dir / f.filename)
-        source_extensions.add(Path(f.filename).suffix.lstrip("."))
+        name = Path(f.filename).name
+        f.save(input_dir / name)
+        source_extensions.add(Path(name).suffix.lstrip("."))
 
-    image_converter.convert_images(input_dir, output_dir, list(source_extensions), target_format, max_kb)
+    image_converter.convert_images(input_dir, output_dir, list(source_extensions), target_format, max_kb, quality, max_side)
 
     outputs = sorted(output_dir.iterdir()) if output_dir.exists() else []
     if not outputs:
         tmpdir.cleanup()
-        flash("Konversi gagal, tidak ada file dihasilkan.")
-        return redirect(url_for("image_converter_page"))
+        flash("Proses gagal, tidak ada file dihasilkan.")
+        return back
 
     items = as_items(outputs)
     custom_name = request.form.get("filename", "")
     if len(outputs) == 1:
         if custom_name.strip():
-            items[0]["name"] = output_filename(custom_name, "", target_format)
+            items[0]["name"] = output_filename(custom_name, "", outputs[0].suffix.lstrip("."))
         zip_result = None
     else:
-        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "gambar-dikonversi", "zip"))
+        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "gambar-dikompres" if mode == "compress" else "gambar-dikonversi", "zip"))
     tmpdir.cleanup()
-    return render_template("image_converter.html", result={"files": items, "zip": zip_result})
+    return render_template("image_converter.html", mode=mode, result={"files": items, "zip": zip_result})
 
 
 # ---------------- Envelope label ----------------
