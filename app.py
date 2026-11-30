@@ -310,27 +310,59 @@ def pdf_merge():
     if request.method == "GET":
         return render_template("pdf/merge.html")
 
-    files = [f for f in request.files.getlist("pdfs") if f.filename]
+    back = redirect(url_for("pdf_merge"))
+    files = [f for f in request.files.getlist("files") if f.filename]
     if len(files) < 2:
-        flash("Pilih minimal 2 file PDF untuk digabung.")
-        return redirect(url_for("pdf_merge"))
+        flash("Pilih minimal 2 file (PDF atau gambar) untuk digabung.")
+        return back
+    output = request.form.get("output", "pdf")
+    fmt = request.form.get("fmt", "PNG").upper()
+    if output not in ("pdf", "image_pages", "image_long") or fmt not in ("PNG", "JPEG"):
+        flash("Pilihan hasil tidak dikenal.")
+        return back
+    try:
+        dpi = form_int("dpi", 72, 300, "DPI") or 150
+    except ValueError as e:
+        flash(str(e))
+        return back
 
     tmpdir = tempfile.TemporaryDirectory()
     paths = []
-    for f in files:
-        p = Path(tmpdir.name) / f.filename
+    for i, f in enumerate(files, start=1):
+        p = Path(tmpdir.name) / f"{i:03d}_{Path(f.filename).name}"  # prefix menjaga urutan & mencegah nama kembar
         f.save(p)
         paths.append(p)
 
-    out_path = Path(tmpdir.name) / "merged.pdf"
-    pdf_utils.merge_pdfs(paths, out_path)
+    merged = Path(tmpdir.name) / "merged.pdf"
+    custom_name = request.form.get("filename", "")
     default_base = f"{Path(files[0].filename).stem}_gabungan"
-    result = {
-        "data_uri": to_data_uri(out_path),
-        "filename": output_filename(request.form.get("filename", ""), default_base, "pdf"),
-    }
-    tmpdir.cleanup()
-    return render_template("pdf/merge.html", result=result)
+    try:
+        pdf_utils.merge_documents(paths, merged)
+        if output == "pdf":
+            result = {"data_uri": to_data_uri(merged), "filename": output_filename(custom_name, default_base, "pdf")}
+            return render_template("pdf/merge.html", result=result)
+
+        ext = "png" if fmt == "PNG" else "jpg"
+        pages = pdf_utils.render_pages(merged, dpi)
+        out_dir = Path(tmpdir.name) / "images"
+        out_dir.mkdir()
+        if output == "image_long":
+            out = out_dir / output_filename(custom_name, f"{default_base}_panjang", ext)
+            pdf_utils.stack_vertical(pages).save(out, fmt, **({"quality": 90} if fmt == "JPEG" else {}))
+            outputs = [out]
+        else:
+            outputs = []
+            for n, img in enumerate(pages, start=1):
+                out = out_dir / f"{Path(default_base).name}_page{n:03d}.{ext}"
+                img.save(out, fmt, **({"quality": 90} if fmt == "JPEG" else {}))
+                outputs.append(out)
+        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, f"{default_base}_halaman", "zip")) if output == "image_pages" else None
+        return render_template("pdf/merge.html", result={"files": as_items(outputs), "zip": zip_result})
+    except ValueError as e:
+        flash(str(e))
+        return back
+    finally:
+        tmpdir.cleanup()
 
 
 @app.route("/pdf-utils/split", methods=["GET", "POST"])

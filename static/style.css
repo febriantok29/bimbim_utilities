@@ -591,6 +591,9 @@ output { font-family: var(--font-mono); font-weight: 400; color: var(--text-mute
 .compare:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .cmp-sizes { display: block; margin-bottom: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
 
+/* Opsi khusus hasil gambar disembunyikan selama hasil akhir = PDF (tanpa JS) */
+form:has(#output option[value="pdf"]:checked) [data-for-image] { display: none; }
+
 /* ---------- Tool page layout ---------- */
 .page > form { max-width: 720px; }
 

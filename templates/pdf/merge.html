@@ -1,16 +1,55 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head %}
-{% block title %}PDF Merge{% endblock %}
+{% block title %}Gabung PDF & Gambar{% endblock %}
 {% block content %}
-{{ page_head('.PDF', 'Gabung PDF', 'merge') }}
+{{ page_head('.PDF', 'Gabung PDF & Gambar', 'merge') }}
 <form method="post" enctype="multipart/form-data">
-  <label>File PDF yang mau digabung (minimal 2, urutan sesuai urutan dipilih)</label>
-  <input type="file" name="pdfs" accept=".pdf" multiple required>
+  <label for="files">File PDF dan/atau gambar (minimal 2, urutan sesuai daftar)</label>
+  <input type="file" id="files" name="files" accept=".pdf,application/pdf,image/*" multiple required>
+
+  <label for="output">Hasil akhir</label>
+  <select id="output" name="output">
+    <option value="pdf">1 file PDF</option>
+    <option value="image_pages">Gambar per halaman (.zip)</option>
+    <option value="image_long">1 gambar panjang (semua halaman ditumpuk)</option>
+  </select>
+
+  <div data-for-image>
+    <label for="fmt">Format gambar</label>
+    <select id="fmt" name="fmt">
+      <option value="PNG">PNG</option>
+      <option value="JPEG">JPEG</option>
+    </select>
+
+    <label for="dpi">Ketajaman (DPI, 72-300)</label>
+    <input type="number" id="dpi" name="dpi" min="72" max="300" value="150">
+  </div>
 
   <label for="filename">Nama file (opsional)</label>
   <input type="text" id="filename" name="filename" placeholder="Kosongkan untuk nama otomatis">
 
-  <button type="submit">Gabung Jadi 1 PDF</button>
+  <button type="submit">Gabungkan</button>
 </form>
+
+{% if result and result.files %}
+<div class="result">
+  <h2>Hasil</h2>
+  <div class="thumb-grid">
+    {% for item in result.files %}
+    <div class="thumb">
+      <a href="{{ item.data_uri }}" target="_blank"><img src="{{ item.data_uri }}" alt="{{ item.name }}"></a>
+      <span class="thumb-name">{{ item.name }}</span>
+      <a class="btn-download" href="{{ item.data_uri }}" download="{{ item.name }}">Download{% if item.size %} · {{ item.size }}{% endif %}</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% if result.zip %}
+  <div class="result-actions">
+    <a class="btn-download" href="{{ result.zip.data_uri }}" download="{{ result.zip.name }}">Download semua (.zip)</a>
+  </div>
+  {% endif %}
+</div>
+{% else %}
 {% include "pdf/_pdf_preview.html" %}
+{% endif %}
 {% endblock %}

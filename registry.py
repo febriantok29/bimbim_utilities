@@ -44,8 +44,8 @@ CATEGORIES = [
         "title": "PDF & Dokumen",
         "endpoint": "pdf_utils_page",
         "tools": [
-            _tool("pdf-merge", "pdf_merge", "merge", "Gabung PDF", "Gabung beberapa file PDF jadi satu file.", "merge",
-                  "merge gabung satukan pdf", group="Struktur"),
+            _tool("pdf-merge", "pdf_merge", "merge", "Gabung PDF & Gambar", "Gabung PDF dan gambar dalam satu urutan, hasilnya PDF atau gambar.", "merge",
+                  "merge gabung satukan pdf gambar foto jpg png image jadi", group="Struktur", also_in=["gambar"]),
             _tool("pdf-split", "pdf_split", "split", "Pecah PDF", "Pecah 1 PDF jadi beberapa file per N halaman.", "split",
                   "split pecah bagi pdf", group="Struktur"),
             _tool("pdf-extract", "pdf_extract", "extract", "Ambil Halaman", "Ambil halaman tertentu jadi PDF baru.", "extract",
