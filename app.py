@@ -10,6 +10,7 @@ from pathlib import Path
 
 from flask import Flask, flash, redirect, render_template, request, url_for
 
+import registry
 from tools import (
     csv_merger,
     drive_downloader,
@@ -28,6 +29,18 @@ from tools import (
 
 app = Flask(__name__)
 app.secret_key = "bimbim-utilities-dev"
+
+
+@app.context_processor
+def inject_registry():
+    tool = registry.active_tool(request.endpoint, request.args)
+    return {
+        "categories": registry.CATEGORIES,
+        "active_tool": tool,
+        "active_category": registry.active_category(request.endpoint, tool),
+        "tool_count": len(registry.all_tools()),
+        "tool_url": lambda t: url_for(t["endpoint"], **t["params"]),
+    }
 
 
 def to_data_uri(path: Path) -> str:
