@@ -371,6 +371,18 @@ main {
 .hero-search svg { width: 18px; height: 18px; flex-shrink: 0; }
 .hero-search:hover { opacity: 1; border-color: var(--text-muted); }
 
+.quick-drop {
+  display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 14px;
+  font-size: 0.85rem; color: var(--text-muted); cursor: pointer;
+  border: 1.5px dashed var(--border); border-radius: 10px;
+}
+.quick-drop:hover, .quick-drop.is-over { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.quick-drop { max-width: 640px; }
+.quick-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.quick-suggest p { margin: 0 4px 0 0; font-size: 0.85rem; }
+.quick-suggest a { padding: 5px 12px; font-size: 0.85rem; font-weight: 600; text-decoration: none; color: var(--accent-text); background: var(--accent-soft); border-radius: 999px; }
+.quick-suggest a:hover { background: var(--accent-strong); color: var(--accent-contrast); }
+
 .tool-section { margin-top: 38px; }
 
 .tool-section-title {

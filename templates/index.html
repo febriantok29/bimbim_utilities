@@ -9,6 +9,11 @@
   <button type="button" class="hero-search" data-palette-open>
     {{ icon('search', 18) }}<span>Cari tool: compress, pdf, qr, video…</span><kbd>Ctrl K</kbd>
   </button>
+  <div class="quick-drop" data-quick-drop tabindex="0" role="button">
+    {{ icon('upload', 16) }}<span>Atau jatuhkan file di sini, nanti disarankan tool yang cocok</span>
+    <input type="file" multiple hidden data-native>
+  </div>
+  <div class="quick-suggest" data-quick-suggest hidden></div>
 </section>
 
 <section class="tool-section" data-quick="fav" hidden>

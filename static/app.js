@@ -338,4 +338,45 @@
       }
     });
   });
+  // ---------- Beranda: jatuhkan file, dapat saran tool (file tidak dibawa ke halaman tujuan) ----------
+  const drop = $('[data-quick-drop]');
+  if (drop) {
+    const out = $('[data-quick-suggest]');
+    const keysFor = (f) => {
+      const n = f.name.toLowerCase();
+      if (f.type === 'application/pdf' || n.endsWith('.pdf')) return ['pdf-merge', 'pdf-split', 'pdf-to-images', 'pdf-to-word', 'pdf-text', 'pdf-info', 'pdf-rotate'];
+      if (n.endsWith('.webm')) return ['webm-mp4', 'video-convert'];
+      if (f.type.startsWith('video/')) return ['video-convert'];
+      if (f.type.startsWith('image/')) return ['image-compress', 'image-convert', 'images-to-pdf', 'remove-bg', 'ocr'];
+      if (n.endsWith('.csv')) return ['csv-merge'];
+      if (n.endsWith('.md')) return ['markdown-to-pdf'];
+      return [];
+    };
+    const suggest = (files) => {
+      const list = [...files];
+      if (!list.length) return;
+      const keys = [...new Set(list.flatMap(keysFor))];
+      const found = keys.map((k) => tools.find((t) => t.key === k)).filter(Boolean);
+      out.replaceChildren();
+      const msg = document.createElement('p');
+      msg.textContent = found.length
+        ? `Untuk ${list.length} file ini, coba (pilih ulang file di halaman tujuan):`
+        : 'Belum ada tool untuk tipe file ini. Coba cari lewat kotak pencarian.';
+      out.append(msg);
+      found.forEach((t) => {
+        const a = document.createElement('a');
+        a.href = t.url;
+        a.textContent = t.title;
+        out.append(a);
+      });
+      out.hidden = false;
+    };
+    const picker = $('input', drop);
+    drop.addEventListener('click', () => picker.click());
+    drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } });
+    picker.addEventListener('change', () => suggest(picker.files));
+    ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('is-over'); }));
+    ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('is-over')));
+    drop.addEventListener('drop', (e) => { e.preventDefault(); suggest(e.dataTransfer.files); });
+  }
 })();
