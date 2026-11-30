@@ -10,6 +10,7 @@
   --accent: #C2703A;
   --accent-text: #9A4F1F;
   --accent-soft: #F5E7DC;
+  --accent-strong: #A85A28;
   --accent-contrast: #FFFFFF;
   --danger-bg: #F6DCD2;
   --danger-text: #7A2E12;
@@ -32,6 +33,7 @@
     --danger-text: #F0B49B;
     --accent-text: #E39A68;
     --accent-soft: #2B221C;
+    --accent-strong: #B05E2B;
   }
 }
 
@@ -537,12 +539,37 @@ main {
 .page-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 20px;
 }
 
-.page-head svg { width: 26px; height: 26px; color: var(--accent); flex-shrink: 0; }
+.page-head svg {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 .page-head .tool-tag { display: block; margin-bottom: 2px; }
+.page-head h1 { margin: 0; }
+
+/* ---------- Tool page layout ---------- */
+.page > form { max-width: 720px; }
+
+/* Layar lebar: form di kiri (menempel), hasil di kanan, tanpa scroll turun. */
+@media (min-width: 1280px) {
+  .page:has(> form):has(> .result) {
+    display: grid;
+    grid-template-columns: minmax(340px, 460px) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  .page:has(> form):has(> .result) > * { grid-column: 1 / -1; }
+  .page:has(> form):has(> .result) > form { grid-column: 1; grid-row: 3; position: sticky; top: 76px; }
+  .page:has(> form):has(> .result) > .result { grid-column: 2; grid-row: 3; margin-top: 0; }
+}
 
 /* ---------- Tabs (PDF utils sub-nav) ---------- */
 .tabs {
@@ -608,9 +635,9 @@ button {
   cursor: pointer;
   margin-top: 14px;
   padding: 9px 20px;
-  background: var(--accent);
+  background: var(--accent-strong);
   color: var(--accent-contrast);
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-strong);
   font-weight: 600;
 }
 
@@ -641,9 +668,12 @@ canvas { max-width: 100%; background: var(--surface); border: 1px solid var(--bo
 /* ---------- Result / preview ---------- */
 .result {
   margin-top: 28px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
+.result > h2:first-child { margin-bottom: 12px; }
 
 .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
 
@@ -653,13 +683,13 @@ canvas { max-width: 100%; background: var(--surface); border: 1px solid var(--bo
   font-size: 0.85rem;
   font-weight: 600;
   padding: 8px 16px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--accent-strong);
   border-radius: 4px;
-  color: var(--accent);
+  color: var(--accent-text);
   background: transparent;
 }
 
-.btn-download:hover { background: var(--accent); color: var(--accent-contrast); }
+.btn-download:hover { background: var(--accent-strong); color: var(--accent-contrast); }
 
 .thumb-grid {
   display: grid;
@@ -670,9 +700,9 @@ canvas { max-width: 100%; background: var(--surface); border: 1px solid var(--bo
 
 .thumb {
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   padding: 8px;
-  background: var(--surface);
+  background: var(--bg);
   text-align: center;
 }
 
