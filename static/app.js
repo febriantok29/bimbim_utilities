@@ -379,4 +379,16 @@
     ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('is-over')));
     drop.addEventListener('drop', (e) => { e.preventDefault(); suggest(e.dataTransfer.files); });
   }
+  // ---------- Bagian berat dimuat setelah halaman terbuka: <div data-lazy-src="/url"> diganti isi fragmen HTML ----------
+  $$('[data-lazy-src]').forEach(async (box) => {
+    try {
+      const res = await fetch(box.dataset.lazySrc, { headers: { Accept: 'text/html' } });
+      if (!res.ok) throw new Error(res.status);
+      box.innerHTML = await res.text();
+    } catch {
+      box.innerHTML = '<p>Gagal memuat bagian ini. Muat ulang halaman untuk mencoba lagi.</p>';
+    } finally {
+      box.setAttribute('aria-busy', 'false');
+    }
+  });
 })();
