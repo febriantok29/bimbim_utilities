@@ -466,6 +466,73 @@ main {
 .fav[aria-pressed="true"] svg { fill: currentColor; }
 @media (hover: none) { .fav { opacity: 0.7; } }
 
+/* ---------- Dropzone ---------- */
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--surface);
+  border: 1.5px dashed var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.dropzone:hover, .dropzone.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone.has-files { padding: 14px 16px; flex-direction: row; justify-content: center; gap: 10px; }
+.dropzone.has-files .dz-hint { display: none; }
+
+.dz-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); }
+.dropzone.has-files .dz-icon { width: 28px; height: 28px; }
+.dz-title { font-size: 0.92rem; font-weight: 600; color: var(--text); }
+.dz-title u { color: var(--accent-text); text-underline-offset: 3px; }
+.dz-hint { font-size: 0.78rem; color: var(--text-muted); }
+.dz-hint.is-error { color: var(--danger-text); }
+
+/* Input asli tetap ada (fokus + validasi required), hanya disembunyikan secara visual. */
+.dz-input { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+
+.dz-files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.dz-files:empty { display: none; }
+.dz-files li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+}
+.dz-thumb {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+.dz-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-size { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
+.dz-remove {
+  width: auto;
+  margin: 0;
+  padding: 4px 8px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  font-size: 0.8rem;
+}
+.dz-remove:hover { opacity: 1; color: var(--danger-text); background: var(--danger-bg); }
+
 /* ---------- Page header ---------- */
 .page-head {
   display: flex;

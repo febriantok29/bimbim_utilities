@@ -149,4 +149,100 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
     else if (e.key === '/' && !typing) { e.preventDefault(); openPalette(); }
   });
+  // ---------- Dropzone: meningkatkan semua <input type="file"> ----------
+  // Tanpa JS input native tetap berfungsi. Tambahkan data-native untuk melewati peningkatan ini.
+  const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  const ACCEPT_LABELS = { 'image/*': 'Gambar', 'video/*': 'Video', 'audio/*': 'Audio' };
+  const acceptLabel = (accept) => accept.split(',').map((t) => t.trim()).filter(Boolean)
+    .map((t) => ACCEPT_LABELS[t] || t.replace(/^\./, '').toUpperCase()).join(', ');
+  const accepts = (file, accept) => {
+    const tokens = accept.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (!tokens.length) return true;
+    const name = file.name.toLowerCase();
+    return tokens.some((t) => (t.startsWith('.') ? name.endsWith(t) : t.endsWith('/*') ? file.type.startsWith(t.slice(0, -1)) : file.type === t));
+  };
+
+  function enhanceFileInput(input) {
+    const multiple = input.multiple;
+    const accept = input.getAttribute('accept') || '';
+    let files = [];
+    let syncing = false;
+
+    const zone = document.createElement('div');
+    zone.className = 'dropzone';
+    zone.tabIndex = 0;
+    zone.setAttribute('role', 'button');
+    zone.innerHTML = `<span class="dz-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></span><span class="dz-title">Seret file ke sini, atau <u>pilih file</u></span><span class="dz-hint"></span>`;
+    const hint = $('.dz-hint', zone);
+    const baseHint = [accept && acceptLabel(accept), multiple && 'bisa banyak file'].filter(Boolean).join(' · ');
+    hint.textContent = baseHint;
+
+    const list = document.createElement('ul');
+    list.className = 'dz-files';
+
+    input.before(zone);
+    zone.after(list);
+    input.classList.add('dz-input');
+    zone.append(input);
+
+    const commit = () => {
+      const dt = new DataTransfer();
+      files.forEach((f) => dt.items.add(f));
+      syncing = true;
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      syncing = false;
+      render();
+    };
+
+    const add = (incoming) => {
+      const picked = [...incoming];
+      const ok = picked.filter((f) => accepts(f, accept));
+      const key = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+      const next = multiple ? [...files, ...ok.filter((f) => !files.some((x) => key(x) === key(f)))] : ok.slice(0, 1);
+      hint.textContent = ok.length < picked.length ? `${picked.length - ok.length} file dilewati, format harus ${acceptLabel(accept)}` : baseHint;
+      hint.classList.toggle('is-error', ok.length < picked.length);
+      if (!ok.length && picked.length) return;
+      files = next;
+      commit();
+    };
+
+    const render = () => {
+      list.replaceChildren(...files.map((f, i) => {
+        const li = document.createElement('li');
+        const thumb = document.createElement(f.type.startsWith('image/') ? 'img' : 'span');
+        thumb.className = 'dz-thumb';
+        if (thumb.tagName === 'IMG') { thumb.src = URL.createObjectURL(f); thumb.alt = ''; thumb.onload = () => URL.revokeObjectURL(thumb.src); }
+        else thumb.textContent = (f.name.split('.').pop() || 'file').slice(0, 4).toUpperCase();
+        const name = document.createElement('span');
+        name.className = 'dz-name';
+        name.textContent = multiple && files.length > 1 ? `${i + 1}. ${f.name}` : f.name;
+        const size = document.createElement('span');
+        size.className = 'dz-size';
+        size.textContent = fmtSize(f.size);
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'dz-remove';
+        rm.setAttribute('aria-label', `Hapus ${f.name}`);
+        rm.textContent = '✕';
+        rm.addEventListener('click', () => { files = files.filter((x) => x !== f); commit(); zone.focus(); });
+        li.append(thumb, name, size, rm);
+        return li;
+      }));
+      zone.classList.toggle('has-files', files.length > 0);
+    };
+
+    // preventDefault supaya <label> pembungkus tidak membuka dialog dua kali
+    zone.addEventListener('click', (e) => { if (e.target !== input) { e.preventDefault(); input.click(); } });
+    zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+    input.addEventListener('change', () => { if (!syncing) add(input.files); });
+    ['dragenter', 'dragover'].forEach((t) => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add('is-over'); }));
+    ['dragleave', 'drop'].forEach((t) => zone.addEventListener(t, () => zone.classList.remove('is-over')));
+    zone.addEventListener('drop', (e) => { e.preventDefault(); add(e.dataTransfer.files); });
+  }
+
+  $$('input[type="file"]:not([data-native])').forEach(enhanceFileInput);
+
+  // File yang dijatuhkan di luar dropzone akan membuka file itu dan membuang form, jadi diblokir.
+  ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); }));
 })();
