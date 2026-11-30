@@ -226,7 +226,28 @@
         rm.setAttribute('aria-label', `Hapus ${f.name}`);
         rm.textContent = '✕';
         rm.addEventListener('click', () => { files = files.filter((x) => x !== f); commit(); zone.focus(); });
-        li.append(thumb, name, size, rm);
+        const controls = [];
+        if (multiple && files.length > 1) {
+          [['up', '▲', 'Naikkan', -1], ['down', '▼', 'Turunkan', 1]].forEach(([dir, glyph, verb, step]) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'dz-move';
+            b.dataset.dir = dir;
+            b.setAttribute('aria-label', `${verb} ${f.name}`);
+            b.textContent = glyph;
+            b.disabled = i + step < 0 || i + step >= files.length;
+            b.addEventListener('click', () => {
+              const j = i + step;
+              [files[i], files[j]] = [files[j], files[i]];
+              commit();
+              // fokus tetap di tombol yang sama pada posisi barunya (atau lawannya kalau sudah di ujung)
+              const row = list.children[j];
+              (row.querySelector(`.dz-move[data-dir="${dir}"]:not(:disabled)`) || row.querySelector('.dz-move:not(:disabled)'))?.focus();
+            });
+            controls.push(b);
+          });
+        }
+        li.append(thumb, name, size, ...controls, rm);
         return li;
       }));
       zone.classList.toggle('has-files', files.length > 0);

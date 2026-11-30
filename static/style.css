@@ -545,6 +545,18 @@ main {
   border: 0;
   font-size: 0.8rem;
 }
+.dz-move {
+  width: auto;
+  margin: 0;
+  padding: 4px 6px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.dz-move:hover:not(:disabled) { opacity: 1; color: var(--accent-text); background: var(--accent-soft); }
+.dz-move:disabled { opacity: 0.3; cursor: default; }
 .dz-remove:hover { opacity: 1; color: var(--danger-text); background: var(--danger-bg); }
 
 /* ---------- Page header ---------- */
