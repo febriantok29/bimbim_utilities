@@ -21,7 +21,7 @@
     <nav class="nav">
       <a class="nav-home" href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>{{ icon('grid', 16) }}<span>Semua tool</span></a>
       {% for c in categories %}
-      <details class="nav-group"{% if not active_category or active_category.key == c.key %} open{% endif %}>
+      <details class="nav-group"{% if active_category and active_category.key == c.key %} open{% endif %}>
         <summary>
           <span class="nav-group-title">{{ c.title }}</span>
           <span class="nav-group-chevron">{{ icon('chevron', 14) }}</span>
