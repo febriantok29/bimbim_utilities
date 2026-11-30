@@ -193,6 +193,11 @@ def image_converter_page():
     if not files:
         flash("Pilih minimal 1 gambar.")
         return redirect(url_for("image_converter_page"))
+    max_kb_raw = request.form.get("max_kb", "").strip()
+    if max_kb_raw and (not max_kb_raw.isdigit() or int(max_kb_raw) < 10):
+        flash("Ukuran maks harus angka minimal 10 KB.")
+        return redirect(url_for("image_converter_page"))
+    max_kb = int(max_kb_raw) if max_kb_raw else None
 
     tmpdir = tempfile.TemporaryDirectory()
     input_dir = Path(tmpdir.name) / "input"
@@ -204,7 +209,7 @@ def image_converter_page():
         f.save(input_dir / f.filename)
         source_extensions.add(Path(f.filename).suffix.lstrip("."))
 
-    image_converter.convert_images(input_dir, output_dir, list(source_extensions), target_format)
+    image_converter.convert_images(input_dir, output_dir, list(source_extensions), target_format, max_kb)
 
     outputs = sorted(output_dir.iterdir()) if output_dir.exists() else []
     if not outputs:
@@ -635,6 +640,10 @@ def pdf_images_to_pdf():
     if not files:
         flash("Pilih minimal 1 gambar.")
         return redirect(url_for("pdf_images_to_pdf"))
+    max_kb_raw = request.form.get("max_kb", "").strip()
+    if max_kb_raw and (not max_kb_raw.isdigit() or int(max_kb_raw) < 10):
+        flash("Ukuran maks harus angka minimal 10 KB.")
+        return redirect(url_for("pdf_images_to_pdf"))
 
     tmpdir = tempfile.TemporaryDirectory()
     seen_names: dict[str, int] = {}
@@ -650,7 +659,7 @@ def pdf_images_to_pdf():
         paths.append(p)
 
     out_path = Path(tmpdir.name) / "images.pdf"
-    pdf_utils.images_to_pdf(paths, out_path)
+    pdf_utils.images_to_pdf(paths, out_path, int(max_kb_raw) if max_kb_raw else None)
     default_base = f"{Path(files[0].filename).stem}_ke-pdf"
     result = {
         "data_uri": to_data_uri(out_path),

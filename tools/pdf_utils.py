@@ -188,33 +188,49 @@ def pdf_info(input_path: Path) -> dict:
     }
 
 
-def images_to_pdf(image_paths: List[Path], output_path: Path) -> int:
-    """Convert images to PDF (one per page). Returns page count."""
+def images_to_pdf(image_paths: List[Path], output_path: Path, max_kb: Optional[int] = None) -> int:
+    """Convert images to PDF (one per page). Returns page count.
+
+    max_kb: batas ukuran total PDF; kualitas JPEG diturunkan, lalu dimensi gambar diperkecil.
+    """
     from io import BytesIO
 
     from pypdf import PdfWriter
     from PIL import Image
 
-    writer = PdfWriter()
+    imgs = []
     for img_path in image_paths:
         with Image.open(img_path) as img:
-            if img.mode != "RGB":
-                img = img.convert("RGB")
-            pdf_bytes = img_to_pdf_bytes(img)
-            reader = PdfReader(BytesIO(pdf_bytes))
-            writer.add_page(reader.pages[0])
+            imgs.append(img.convert("RGB"))
 
-    writer.write(output_path)
-    return len(image_paths)
+    def build(images, quality=None) -> bytes:
+        writer = PdfWriter()
+        for img in images:
+            writer.add_page(PdfReader(BytesIO(img_to_pdf_bytes(img, quality))).pages[0])
+        buf = BytesIO()
+        writer.write(buf)
+        return buf.getvalue()
+
+    if not max_kb:
+        output_path.write_bytes(build(imgs))
+        return len(imgs)
+
+    while True:
+        for quality in range(95, 15, -5):
+            data = build(imgs, quality)
+            # shortcut: berhenti kalau sisi terpendek < 50px, supaya tidak loop tanpa akhir
+            if len(data) <= max_kb * 1024 or (quality == 20 and min(min(i.size) for i in imgs) < 50):
+                output_path.write_bytes(data)
+                return len(imgs)
+        imgs = [i.resize((int(i.width * 0.9), int(i.height * 0.9)), Image.LANCZOS) for i in imgs]
 
 
-def img_to_pdf_bytes(img) -> bytes:
+def img_to_pdf_bytes(img, quality=None) -> bytes:
     """Convert PIL Image to PDF bytes."""
     from io import BytesIO
-    from pypdf import PdfWriter
 
     buf = BytesIO()
-    img.save(buf, format="PDF")
+    img.save(buf, format="PDF", **({"quality": quality} if quality else {}))
     return buf.getvalue()
 
 
