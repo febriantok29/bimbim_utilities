@@ -1,18 +1,17 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head %}
-{% set webm = preset == 'webm-mp4' %}
-{% block title %}{{ 'Webm ke MP4' if webm else 'Video Converter' }}{% endblock %}
+{% block title %}Video Converter{% endblock %}
 {% block content %}
-{{ page_head('.MP4' if webm else '.VID', 'Webm ke MP4' if webm else 'Video Converter', 'film') }}
+{{ page_head('.VID', 'Video Converter', 'film') }}
 <p>Convert video antar format bebas (MP4, MOV, MKV, WEBM, AVI, FLV, WMV). Butuh <code>ffmpeg</code> terpasang di server. File besar bisa lama karena diproses sinkron.</p>
 <form method="post" enctype="multipart/form-data" data-loading-text="Mengonversi video, mohon tunggu…">
   <label for="videos">File video (bisa pilih lebih dari 1, format sumber bebas)</label>
-  <input type="file" id="videos" name="videos" accept="{{ '.webm,video/webm' if webm else 'video/*' }}" multiple required>
+  <input type="file" id="videos" name="videos" accept="video/*" multiple required>
 
   <label for="target_format">Format tujuan</label>
   <select id="target_format" name="target_format">
     {% for fmt in formats %}
-    <option value="{{ fmt }}"{% if webm and fmt == 'mp4' %} selected{% endif %}>{{ fmt|upper }}</option>
+    <option value="{{ fmt }}">{{ fmt|upper }}</option>
     {% endfor %}
   </select>
 

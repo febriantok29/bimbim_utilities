@@ -955,26 +955,24 @@ def text_to_spreadsheet_page():
 # ---------------- Webm to mp4 ----------------
 @app.route("/webm-to-mp4")
 def webm_to_mp4_page():
-    # Pintasan: link lama tetap hidup, tapi kerjanya di Video Converter
-    return redirect(url_for("video_converter_page", preset="webm-mp4"))
+    # Link lama tetap hidup; webm -> mp4 sudah bagian dari Video Converter
+    return redirect(url_for("video_converter_page"))
 
 
 # ---------------- Video converter ----------------
 @app.route("/video-converter", methods=["GET", "POST"])
 def video_converter_page():
-    preset = "webm-mp4" if request.args.get("preset") == "webm-mp4" else None
-    back = redirect(url_for("video_converter_page", preset=preset))
     if request.method == "GET":
-        return render_template("video_converter.html", formats=video_converter.SUPPORTED_TARGET_FORMATS, preset=preset)
+        return render_template("video_converter.html", formats=video_converter.SUPPORTED_TARGET_FORMATS)
 
     files = [f for f in request.files.getlist("videos") if f.filename]
     target_format = request.form.get("target_format", "mp4").strip().lower()
     if not files:
         flash("Pilih minimal 1 file video.")
-        return back
+        return redirect(url_for("video_converter_page"))
     if not video_converter.ffmpeg_available():
         flash("ffmpeg tidak ditemukan di server. Install dulu (mis. brew install ffmpeg).")
-        return back
+        return redirect(url_for("video_converter_page"))
 
     tmpdir = tempfile.TemporaryDirectory()
     seen_stems: dict[str, int] = {}
@@ -997,7 +995,7 @@ def video_converter_page():
     if not outputs:
         tmpdir.cleanup()
         flash("Semua file gagal dikonversi. Cek format file & pesan error di atas.")
-        return back
+        return redirect(url_for("video_converter_page"))
 
     items = as_items(outputs)
     custom_name = request.form.get("filename", "")
@@ -1011,7 +1009,6 @@ def video_converter_page():
     return render_template(
         "video_converter.html",
         formats=video_converter.SUPPORTED_TARGET_FORMATS,
-        preset=preset,
         result={"files": items, "zip": zip_result, "failed": failed},
     )
 
