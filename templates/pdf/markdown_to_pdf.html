@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Markdown to PDF{% endblock %}
+{% block content %}
+{{ page_head('.PDF', 'Markdown ke PDF', 'pdf') }}
+{% include "pdf/_tabs.html" %}
+<form method="post" enctype="multipart/form-data">
+  <label for="text">Tempel teks Markdown</label>
+  <textarea id="text" name="text" rows="12" placeholder="# Judul&#10;&#10;Tulis Markdown di sini..."></textarea>
+
+  <label>Atau upload file .md (bisa pilih lebih dari 1, tiap file jadi 1 PDF)</label>
+  <input type="file" name="files" accept=".md,.markdown,.txt" multiple>
+
+  <label for="filename">Nama file (opsional)</label>
+  <input type="text" id="filename" name="filename" placeholder="Kosongkan untuk nama otomatis">
+
+  <button type="submit">Convert ke PDF</button>
+</form>
+{% if result and result.files %}
+{% include "pdf/_file_list.html" %}
+{% else %}
+{% include "pdf/_pdf_preview.html" %}
+{% endif %}
+{% endblock %}

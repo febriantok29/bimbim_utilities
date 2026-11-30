@@ -8,6 +8,7 @@
   <a href="{{ url_for('pdf_delete') }}" class="{{ 'active' if request.endpoint == 'pdf_delete' }}">Hapus Halaman</a>
   <span class="tabs-group-label">Konversi</span>
   <a href="{{ url_for('pdf_images_to_pdf') }}" class="{{ 'active' if request.endpoint == 'pdf_images_to_pdf' }}">Gambar ke PDF</a>
+  <a href="{{ url_for('pdf_markdown_to_pdf') }}" class="{{ 'active' if request.endpoint == 'pdf_markdown_to_pdf' }}">Markdown ke PDF</a>
   <a href="{{ url_for('pdf_to_images') }}" class="{{ 'active' if request.endpoint == 'pdf_to_images' }}">PDF ke Gambar</a>
   <a href="{{ url_for('pdf_to_word') }}" class="{{ 'active' if request.endpoint == 'pdf_to_word' }}">PDF ke Word</a>
   <a href="{{ url_for('pdf_to_pdfa') }}" class="{{ 'active' if request.endpoint == 'pdf_to_pdfa' }}">PDF ke PDF/A</a>
