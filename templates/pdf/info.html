@@ -3,7 +3,6 @@
 {% block title %}PDF Info{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Info PDF', 'info') }}
-{% include "pdf/_tabs.html" %}
 <form method="post" enctype="multipart/form-data">
   <label>File PDF</label>
   <input type="file" name="pdf" accept=".pdf" required>

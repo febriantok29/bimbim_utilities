@@ -4,7 +4,6 @@
 {% block title %}PDF Rotate{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Putar Halaman', 'rotate') }}
-{% include "pdf/_tabs.html" %}
 
 {% if picker %}
   {{ page_grid_rotate(picker, url_for('pdf_rotate'), 'Putar Halaman Terpilih') }}

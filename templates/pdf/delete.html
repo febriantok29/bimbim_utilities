@@ -4,7 +4,6 @@
 {% block title %}PDF Delete{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Hapus Halaman', 'trash') }}
-{% include "pdf/_tabs.html" %}
 
 {% if picker %}
   {{ page_grid_select(picker, 'pages', url_for('pdf_delete'), 'Hapus Halaman Terpilih') }}
