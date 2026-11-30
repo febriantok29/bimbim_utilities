@@ -1,15 +1,26 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head %}
-{% block title %}Image Converter{% endblock %}
+{% set is_c = mode == 'compress' %}
+{% block title %}{{ 'Compress Image' if is_c else 'Image Converter' }}{% endblock %}
 {% block content %}
-{{ page_head('.IMG', 'Image Converter', 'image') }}
-<form method="post" enctype="multipart/form-data">
+{{ page_head('.KB' if is_c else '.IMG', 'Compress Image' if is_c else 'Image Converter', 'compress' if is_c else 'image') }}
+<form method="post" enctype="multipart/form-data" data-swap data-mode="{{ mode }}"
+      data-title-convert="Image Converter" data-title-compress="Compress Image"
+      data-submit-convert="Convert" data-submit-compress="Compress"
+      data-loading-text="Memproses gambar…">
+  <fieldset class="seg">
+    <legend class="sr-only">Mode</legend>
+    <label><input type="radio" name="mode" value="convert"{% if not is_c %} checked{% endif %}><span>Convert</span></label>
+    <label><input type="radio" name="mode" value="compress"{% if is_c %} checked{% endif %}><span>Compress</span></label>
+  </fieldset>
+
   <label for="images">Gambar (bisa pilih lebih dari 1)</label>
   <input type="file" id="images" name="images" accept="image/*" multiple required>
 
   <label for="target_format">Format tujuan</label>
   <select id="target_format" name="target_format">
-    <option value="jpg">JPG</option>
+    <option value="keep" data-mode-only="compress"{% if not is_c %} hidden disabled{% else %} selected{% endif %}>Format asli (tidak diubah)</option>
+    <option value="jpg"{% if not is_c %} selected{% endif %}>JPG</option>
     <option value="jpeg">JPEG</option>
     <option value="png">PNG</option>
     <option value="webp">WEBP</option>
@@ -18,13 +29,23 @@
     <option value="gif">GIF</option>
   </select>
 
-  <label for="max_kb">Ukuran maks (KB, opsional, hanya untuk JPG/JPEG)</label>
+  <label for="max_kb">Ukuran maks per gambar (KB, opsional)</label>
   <input type="number" id="max_kb" name="max_kb" min="10" placeholder="mis. 200">
+  <p class="hint">Berlaku untuk JPG/JPEG, WEBP, dan PNG. PNG hanya bisa mengecil lewat pengecilan dimensi.</p>
+
+  <div data-mode-only="compress"{% if not is_c %} hidden{% endif %}>
+    <label for="quality">Kualitas <output id="quality-out" for="quality">80</output></label>
+    <input type="range" id="quality" name="quality" min="30" max="95" step="5" value="80">
+    <p class="hint">Untuk JPG/WEBP. Kalau ada batas KB, ini jadi titik awal lalu diturunkan sampai muat.</p>
+
+    <label for="max_side">Sisi terpanjang maks (px, opsional)</label>
+    <input type="number" id="max_side" name="max_side" min="50" placeholder="mis. 1600">
+  </div>
 
   <label for="filename">Nama file (opsional, dipakai kalau cuma 1 hasil / buat nama .zip)</label>
   <input type="text" id="filename" name="filename" placeholder="Kosongkan untuk nama otomatis">
 
-  <button type="submit">Convert</button>
+  <button type="submit" data-submit-label>{{ 'Compress' if is_c else 'Convert' }}</button>
 </form>
 
 {% if result %}
@@ -32,14 +53,14 @@
   <h2>Hasil</h2>
   <div class="thumb-grid">
     {% for item in result.files %}
-    <div class="thumb">
+    <div class="thumb" data-size="{{ item.size }}">
       {% if item.previewable %}
       <a href="{{ item.data_uri }}" target="_blank"><img src="{{ item.data_uri }}" alt="{{ item.name }}"></a>
       {% else %}
       <div class="thumb-placeholder">{{ item.name.rsplit('.', 1)[-1] | upper }}</div>
       {% endif %}
       <span class="thumb-name">{{ item.name }}</span>
-      <a class="btn-download" href="{{ item.data_uri }}" download="{{ item.name }}">Download</a>
+      <a class="btn-download" href="{{ item.data_uri }}" download="{{ item.name }}">Download{% if item.size %} · {{ item.size }}{% endif %}</a>
     </div>
     {% endfor %}
   </div>

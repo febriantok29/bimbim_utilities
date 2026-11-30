@@ -245,4 +245,97 @@
 
   // File yang dijatuhkan di luar dropzone akan membuka file itu dan membuang form, jadi diblokir.
   ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); }));
+  // ---------- Form dengan data-swap: mode (Convert|Compress), kirim lewat fetch, hasil diganti di tempat ----------
+  // Dikirim lewat fetch supaya File asli tetap ada di browser untuk slider sebelum/sesudah.
+  let cmpUrls = [];
+  const stemOf = (n) => n.replace(/\.[^.]+$/, '');
+  const extOf = (n) => (n.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+
+  function enhanceCompare(result, form) {
+    cmpUrls.forEach(URL.revokeObjectURL);
+    cmpUrls = [];
+    const files = [...($('input[type="file"]', form)?.files || [])].filter((f) => f.type.startsWith('image/'));
+    let any = false;
+    $$('.thumb', result).forEach((t) => {
+      const after = $('img', t);
+      const name = $('.thumb-name', t)?.textContent || '';
+      const orig = files.find((f) => stemOf(f.name) === stemOf(name) && extOf(f.name) === extOf(name)) || files.find((f) => stemOf(f.name) === stemOf(name));
+      if (!after || !orig) return;
+      const url = URL.createObjectURL(orig);
+      cmpUrls.push(url);
+      const box = document.createElement('div');
+      box.className = 'compare';
+      box.innerHTML = '<img class="cmp-after" alt=""><img class="cmp-before" alt=""><span class="cmp-handle"></span><span class="cmp-label cmp-l">Sebelum</span><span class="cmp-label cmp-r">Sesudah</span><input type="range" min="0" max="100" value="50" aria-label="Geser untuk membandingkan sebelum dan sesudah">';
+      $('.cmp-after', box).src = after.src;
+      $('.cmp-before', box).src = url;
+      const range = $('input', box);
+      range.addEventListener('input', () => box.style.setProperty('--pos', `${range.value}%`));
+      const sizes = document.createElement('span');
+      sizes.className = 'cmp-sizes';
+      sizes.textContent = `${fmtSize(orig.size)} → ${t.dataset.size || '?'}`;
+      after.closest('a').replaceWith(box);
+      box.after(sizes);
+      any = true;
+    });
+    $('.thumb-grid', result)?.classList.toggle('has-compare', any);
+  }
+
+  $$('form[data-swap]').forEach((form) => {
+    const fmt = $('#target_format', form);
+    const applyMode = (mode, push) => {
+      form.dataset.mode = mode;
+      $$('[data-mode-only]', form).forEach((el) => {
+        const off = el.dataset.modeOnly !== mode;
+        el.hidden = off;
+        if (el.tagName === 'OPTION') el.disabled = off;
+      });
+      if (fmt) fmt.value = mode === 'compress' ? 'keep' : (fmt.value === 'keep' ? 'jpg' : fmt.value);
+      const title = form.dataset[`title${mode === 'compress' ? 'Compress' : 'Convert'}`];
+      const h1 = $('.page-head h1');
+      if (h1 && title) h1.textContent = title;
+      const crumb = $('[data-crumb-current]');
+      if (crumb && title) crumb.textContent = title;
+      if (title) document.title = title;
+      const btn = $('[data-submit-label]', form);
+      if (btn) btn.textContent = form.dataset[`submit${mode === 'compress' ? 'Compress' : 'Convert'}`];
+      const search = mode === 'compress' ? '?mode=compress' : '';
+      $$('.nav a').forEach((a) => {
+        const u = new URL(a.href);
+        if (u.pathname !== location.pathname) return;
+        if (u.search === search) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      });
+      if (push) history.replaceState(null, '', location.pathname + search);
+    };
+    $$('input[name="mode"]', form).forEach((r) => r.addEventListener('change', () => r.checked && applyMode(r.value, true)));
+
+    const q = $('#quality', form), qOut = $('#quality-out', form);
+    if (q && qOut) q.addEventListener('input', () => (qOut.textContent = q.value));
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const overlay = $('#loading-overlay');
+      $('#loading-text').textContent = form.dataset.loadingText || 'Memproses…';
+      overlay.hidden = false;
+      try {
+        const res = await fetch(form.action || location.href, { method: 'POST', body: new FormData(form) });
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        $('.flashes')?.remove();
+        const flashes = $('.flashes', doc);
+        const page = $('.page');
+        if (flashes) page.before(document.importNode(flashes, true));
+        $('.page > .result')?.remove();
+        const result = $('.page > .result', doc);
+        if (result) {
+          const node = document.importNode(result, true);
+          page.append(node);
+          enhanceCompare(node, form);
+          node.scrollIntoView({ block: 'nearest' });
+        }
+      } catch (err) {
+        form.submit();
+      } finally {
+        overlay.hidden = true;
+      }
+    });
+  });
 })();

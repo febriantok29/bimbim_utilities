@@ -52,7 +52,7 @@
         {% if active_category %}<span class="crumb-sep">/</span>
           {% if active_category.endpoint and active_tool %}<a href="{{ url_for(active_category.endpoint) }}">{{ active_category.title }}</a>{% else %}<span>{{ active_category.title }}</span>{% endif %}
         {% endif %}
-        {% if active_tool %}<span class="crumb-sep">/</span><span aria-current="page">{{ active_tool.title }}</span>{% endif %}
+        {% if active_tool %}<span class="crumb-sep">/</span><span aria-current="page" data-crumb-current>{{ active_tool.title }}</span>{% endif %}
       </nav>
     </header>
     <main id="main">
