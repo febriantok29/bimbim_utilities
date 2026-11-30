@@ -10,3 +10,4 @@ pdf2docx>=0.5.6
 # pdf2docx 0.5.8 breaks on PyMuPDF>=1.24 (Rect.get_area removed); pin known-compatible version
 PyMuPDF==1.23.26
 ocrmypdf>=15.0.0
+markdown-it-py>=3.0.0
