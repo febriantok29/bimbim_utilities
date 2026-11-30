@@ -40,6 +40,11 @@ def inject_registry():
         "active_category": registry.active_category(request.endpoint, tool),
         "tool_count": len(registry.all_tools()),
         "cross_listed": registry.cross_listed,
+        "palette_items": [
+            {"key": t["key"], "title": t["title"], "desc": t["desc"], "keywords": t["keywords"],
+             "category": c["title"], "url": url_for(t["endpoint"], **t["params"])}
+            for c in registry.CATEGORIES for t in c["tools"]
+        ],
         "tool_url": lambda t: url_for(t["endpoint"], **t["params"]),
     }
 

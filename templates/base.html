@@ -6,7 +6,7 @@
 <title>{% block title %}bimbim utilities{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body data-nav="closed">
+<body data-nav="closed"{% if active_tool %} data-tool-key="{{ active_tool.key }}"{% endif %}>
 {% from "_icons.html" import icon %}
 <a class="skip-link" href="#main">Lewati ke konten</a>
 <div class="app">
@@ -79,23 +79,16 @@
     <div class="shimmer-line short"></div>
   </div>
 </div>
-<script>
-document.addEventListener('submit', (e) => {
-  const form = e.target;
-  if (form.tagName !== 'FORM' || e.defaultPrevented) return;
-  const overlay = document.querySelector('#loading-overlay');
-  document.querySelector('#loading-text').textContent = form.dataset.loadingText || 'Memproses…';
-  overlay.hidden = false;
-  form.querySelectorAll('button[type="submit"], button:not([type])').forEach((b) => b.disabled = true);
-});
-
-const setNav = (open) => {
-  document.body.dataset.nav = open ? 'open' : 'closed';
-  document.querySelector('.menu-btn').setAttribute('aria-expanded', open);
-};
-document.querySelector('.menu-btn').addEventListener('click', () => setNav(document.body.dataset.nav !== 'open'));
-document.querySelector('[data-nav-close]').addEventListener('click', () => setNav(false));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
-</script>
+<dialog id="palette" class="palette" aria-label="Cari tool">
+  <div class="palette-input">
+    {{ icon('search', 18) }}
+    <input id="palette-q" type="search" placeholder="Cari tool… (mis. compress, pdf, qr)" autocomplete="off" role="combobox" aria-controls="palette-list" aria-expanded="true">
+    <kbd>Esc</kbd>
+  </div>
+  <ul id="palette-list" class="palette-list" role="listbox" aria-label="Hasil pencarian"></ul>
+  <p id="palette-empty" class="palette-empty" hidden>Tidak ada tool yang cocok. Coba kata kunci lain.</p>
+</dialog>
+<script id="palette-data" type="application/json">{{ palette_items|tojson }}</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
