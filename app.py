@@ -1235,7 +1235,7 @@ def flutter_cache_cleanup_page():
         return render_template(
             "flutter_cache_cleanup.html",
             root=str(default_cache_root()),
-            summary=cache_summary_view(),
+            cache_path=flutter_cache_cleanup.pub_cache_dir(),
         )
 
     root = parse_root_dir(request.form.get("root", ""))
@@ -1272,17 +1272,23 @@ def flutter_cache_cleanup_page():
         return render_template(
             "flutter_cache_cleanup.html",
             root=str(root),
-            summary=cache_summary_view(),
+            cache_path=flutter_cache_cleanup.pub_cache_dir(),
             result=result,
         )
 
     return render_template(
         "flutter_cache_cleanup.html",
         root=str(root),
-        summary=cache_summary_view(),
+        cache_path=flutter_cache_cleanup.pub_cache_dir(),
         preview=gc_preview_view(gc, unregistered),
         project_count=len(projects),
     )
+
+
+@app.route("/flutter-cache-cleanup/summary")
+def flutter_cache_cleanup_summary():
+    # Dipisah dari halaman: `du` atas ~/.pub-cache bisa berdetik-detik, jadi dimuat setelah halaman terbuka
+    return render_template("_cache_summary.html", summary=cache_summary_view())
 
 
 @app.route("/flutter-cache-cleanup/register", methods=["POST"])
