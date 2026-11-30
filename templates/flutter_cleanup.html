@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import page_head %}
+{% from "_macros.html" import page_head, sibling_tabs %}
 {% block title %}Flutter Build Cleanup{% endblock %}
 {% block content %}
 {{ page_head('.CLN', 'Flutter Build Cleanup', 'trash') }}
+{{ sibling_tabs(active_tool.tabs, request.endpoint) }}
 <p>Cari semua proyek Flutter (folder dengan <code>pubspec.yaml</code>) di bawah folder tertentu, lalu hapus artefak build (<code>build</code>, <code>.dart_tool</code>, <code>ios/Pods</code>, <code>ios/Podfile.lock</code>, <code>macos/Pods</code>, <code>macos/Podfile.lock</code>) yang ditemukan.</p>
 
 <form method="post" data-loading-text="Memindai folder…">

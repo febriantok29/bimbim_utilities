@@ -595,7 +595,7 @@ output { font-family: var(--font-mono); font-weight: 400; color: var(--text-mute
   .page:has(> form):has(> .result) > .result { grid-column: 2; grid-row: 3; margin-top: 0; }
 }
 
-/* ---------- Tabs (PDF utils sub-nav) ---------- */
+/* ---------- Tabs (halaman bersaudara, mis. Flutter) ---------- */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -613,19 +613,7 @@ output { font-family: var(--font-mono); font-weight: 400; color: var(--text-mute
 }
 
 .tabs a:hover { color: var(--text); border-color: var(--text-muted); }
-.tabs a.active { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
-
-.tabs-group-label {
-  display: flex;
-  align-items: center;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.tabs-group-label:not(:first-child) { margin-left: 6px; }
+.tabs a.active { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-contrast); }
 
 /* ---------- Forms ---------- */
 fieldset {

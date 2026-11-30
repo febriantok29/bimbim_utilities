@@ -23,3 +23,12 @@
   </div>
 </div>
 {% endmacro %}
+
+{# Tab antar halaman yang satu entri menu (mis. Flutter Build / Package Cache). tabs = registry tool["tabs"] #}
+{% macro sibling_tabs(tabs, current) %}
+<nav class="tabs" aria-label="Bagian">
+  {% for label, endpoint in tabs %}
+  <a href="{{ url_for(endpoint) }}"{% if current == endpoint %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}
