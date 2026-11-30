@@ -271,6 +271,41 @@ def pdf_to_docx(input_path: Path, output_path: Path) -> None:
         cv.close()
 
 
+MARKDOWN_PDF_CSS = """
+body { font-family: sans-serif; font-size: 11pt; }
+h1 { font-size: 22pt; } h2 { font-size: 17pt; } h3 { font-size: 14pt; }
+pre { background-color: #f3f3f3; padding: 6px; font-family: monospace; font-size: 9pt; }
+code { font-family: monospace; background-color: #f3f3f3; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #888; padding: 4px; }
+blockquote { margin-left: 12px; padding-left: 8px; border-left: 3px solid #aaa; color: #555; }
+"""
+
+
+def markdown_to_pdf(md_text: str, output_path: Path) -> None:
+    """Render Markdown to an A4 PDF. Requires markdown-it-py (PyMuPDF Story does the layout)."""
+    try:
+        from markdown_it import MarkdownIt
+    except ImportError:
+        raise RuntimeError("markdown-it-py not installed. Install with: pip install markdown-it-py")
+    import fitz
+
+    # commonmark keeps raw HTML escaped, so input can't inject markup
+    html = MarkdownIt("commonmark").enable("table").render(md_text)
+    # shortcut: no remote images and no emoji glyphs (Story's default fonts), upgrade to WeasyPrint if needed
+    story = fitz.Story(html=html, user_css=MARKDOWN_PDF_CSS)
+    writer = fitz.DocumentWriter(str(output_path))
+    mediabox = fitz.paper_rect("a4")
+    where = mediabox + (50, 50, -50, -50)
+    more = 1
+    while more:
+        dev = writer.begin_page(mediabox)
+        more, _ = story.place(where)
+        story.draw(dev)
+        writer.end_page()
+    writer.close()
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="PDF Utilities - merge, split, extract, rotate, convert",

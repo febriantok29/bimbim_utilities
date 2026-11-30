@@ -669,6 +669,52 @@ def pdf_images_to_pdf():
     return render_template("pdf/images_to_pdf.html", result=result)
 
 
+@app.route("/pdf-utils/markdown-to-pdf", methods=["GET", "POST"])
+def pdf_markdown_to_pdf():
+    if request.method == "GET":
+        return render_template("pdf/markdown_to_pdf.html")
+
+    sources: list[tuple[str, str]] = []
+    text = request.form.get("text", "").strip()
+    if text:
+        sources.append(("markdown", text))
+    for f in request.files.getlist("files"):
+        if f.filename:
+            sources.append((Path(f.filename).stem, f.read().decode("utf-8", errors="replace")))
+    if not sources:
+        flash("Isi teks atau pilih minimal 1 file .md.")
+        return redirect(url_for("pdf_markdown_to_pdf"))
+
+    tmpdir = tempfile.TemporaryDirectory()
+    seen_names: dict[str, int] = {}
+    outputs = []
+    try:
+        for stem, md_text in sources:
+            stem = safe_filename(stem)
+            seen_names[stem] = seen_names.get(stem, 0) + 1
+            n = seen_names[stem]
+            out_path = Path(tmpdir.name) / (f"{stem}.pdf" if n == 1 else f"{stem}-{n}.pdf")
+            pdf_utils.markdown_to_pdf(md_text, out_path)
+            outputs.append(out_path)
+
+        if len(outputs) == 1:
+            result = {
+                "data_uri": to_data_uri(outputs[0]),
+                "filename": output_filename(request.form.get("filename", ""), f"{sources[0][0]}_ke-pdf", "pdf"),
+            }
+        else:
+            result = {
+                "files": as_items(outputs),
+                "zip": make_zip(outputs, tmpdir, output_filename(request.form.get("filename", ""), "markdown_ke-pdf", "zip")),
+            }
+    except RuntimeError as e:
+        flash(str(e))
+        return redirect(url_for("pdf_markdown_to_pdf"))
+    finally:
+        tmpdir.cleanup()
+    return render_template("pdf/markdown_to_pdf.html", result=result)
+
+
 @app.route("/pdf-utils/pdf-to-images", methods=["GET", "POST"])
 def pdf_to_images():
     if request.method == "GET":
