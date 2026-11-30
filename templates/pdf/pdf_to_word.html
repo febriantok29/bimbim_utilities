@@ -3,7 +3,6 @@
 {% block title %}PDF ke Word{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'PDF ke Word', 'text') }}
-{% include "pdf/_tabs.html" %}
 <p>Convert PDF jadi dokumen Word (.docx) yang bisa diedit. Layout kompleks (multi-kolom, tabel rumit) mungkin tidak 100% presisi.</p>
 <form method="post" enctype="multipart/form-data" data-loading-text="Mengonversi PDF ke Word…">
   <label>File PDF (bisa pilih lebih dari satu)</label>
