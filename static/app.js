@@ -25,11 +25,26 @@
 
   // ---------- Drawer menu (HP) ----------
   const menuBtn = $('.menu-btn');
+  // Di layar lebar tombol yang sama melipat/membuka sidebar (pilihan diingat); di HP membuka drawer.
+  const wide = window.matchMedia('(min-width: 900px)');
+  const isOpen = () => (wide.matches ? document.body.dataset.side !== 'collapsed' : document.body.dataset.nav === 'open');
+  const syncMenuBtn = () => {
+    menuBtn.setAttribute('aria-expanded', isOpen());
+    menuBtn.setAttribute('aria-label', isOpen() ? 'Tutup menu' : 'Buka menu');
+  };
   const setNav = (open) => {
     document.body.dataset.nav = open ? 'open' : 'closed';
-    menuBtn.setAttribute('aria-expanded', open);
+    syncMenuBtn();
   };
-  menuBtn.addEventListener('click', () => setNav(document.body.dataset.nav !== 'open'));
+  menuBtn.addEventListener('click', () => {
+    if (!wide.matches) return setNav(document.body.dataset.nav !== 'open');
+    const collapse = document.body.dataset.side !== 'collapsed';
+    if (collapse) document.body.dataset.side = 'collapsed'; else delete document.body.dataset.side;
+    try { localStorage.setItem('bimbim.side', collapse ? 'collapsed' : 'open'); } catch { /* abaikan */ }
+    syncMenuBtn();
+  });
+  wide.addEventListener('change', syncMenuBtn);
+  syncMenuBtn();
   $('[data-nav-close]').addEventListener('click', () => setNav(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
 
