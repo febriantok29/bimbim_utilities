@@ -24,7 +24,6 @@ from tools import (
     remove_bg_utils,
     text_to_spreadsheet,
     video_converter,
-    webm_to_mp4,
 )
 
 app = Flask(__name__)
@@ -954,56 +953,28 @@ def text_to_spreadsheet_page():
 
 
 # ---------------- Webm to mp4 ----------------
-@app.route("/webm-to-mp4", methods=["GET", "POST"])
+@app.route("/webm-to-mp4")
 def webm_to_mp4_page():
-    if request.method == "GET":
-        return render_template("webm_to_mp4.html")
-
-    files = [f for f in request.files.getlist("webm") if f.filename]
-    if not files:
-        flash("Pilih minimal 1 file .webm.")
-        return redirect(url_for("webm_to_mp4_page"))
-
-    tmpdir = tempfile.TemporaryDirectory()
-    outputs = []
-    for f in files:
-        in_path = Path(tmpdir.name) / f.filename
-        f.save(in_path)
-        out_path = Path(tmpdir.name) / f"{in_path.stem}.mp4"
-        if webm_to_mp4.convert_webm_to_mp4(in_path, out_path):
-            outputs.append(out_path)
-
-    if not outputs:
-        tmpdir.cleanup()
-        flash("Konversi gagal. Pastikan ffmpeg terpasang di server.")
-        return redirect(url_for("webm_to_mp4_page"))
-
-    items = as_items(outputs)
-    custom_name = request.form.get("filename", "")
-    if len(outputs) == 1:
-        if custom_name.strip():
-            items[0]["name"] = output_filename(custom_name, "", "mp4")
-        zip_result = None
-    else:
-        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "video-dikonversi", "zip"))
-    tmpdir.cleanup()
-    return render_template("webm_to_mp4.html", result={"files": items, "zip": zip_result})
+    # Pintasan: link lama tetap hidup, tapi kerjanya di Video Converter
+    return redirect(url_for("video_converter_page", preset="webm-mp4"))
 
 
 # ---------------- Video converter ----------------
 @app.route("/video-converter", methods=["GET", "POST"])
 def video_converter_page():
+    preset = "webm-mp4" if request.args.get("preset") == "webm-mp4" else None
+    back = redirect(url_for("video_converter_page", preset=preset))
     if request.method == "GET":
-        return render_template("video_converter.html", formats=video_converter.SUPPORTED_TARGET_FORMATS)
+        return render_template("video_converter.html", formats=video_converter.SUPPORTED_TARGET_FORMATS, preset=preset)
 
     files = [f for f in request.files.getlist("videos") if f.filename]
     target_format = request.form.get("target_format", "mp4").strip().lower()
     if not files:
         flash("Pilih minimal 1 file video.")
-        return redirect(url_for("video_converter_page"))
+        return back
     if not video_converter.ffmpeg_available():
         flash("ffmpeg tidak ditemukan di server. Install dulu (mis. brew install ffmpeg).")
-        return redirect(url_for("video_converter_page"))
+        return back
 
     tmpdir = tempfile.TemporaryDirectory()
     seen_stems: dict[str, int] = {}
@@ -1026,7 +997,7 @@ def video_converter_page():
     if not outputs:
         tmpdir.cleanup()
         flash("Semua file gagal dikonversi. Cek format file & pesan error di atas.")
-        return redirect(url_for("video_converter_page"))
+        return back
 
     items = as_items(outputs)
     custom_name = request.form.get("filename", "")
@@ -1040,6 +1011,7 @@ def video_converter_page():
     return render_template(
         "video_converter.html",
         formats=video_converter.SUPPORTED_TARGET_FORMATS,
+        preset=preset,
         result={"files": items, "zip": zip_result, "failed": failed},
     )
 

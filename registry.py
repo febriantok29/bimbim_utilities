@@ -37,9 +37,9 @@ CATEGORIES = [
             _tool("video-convert", "video_converter_page", ".VID", "Video Converter",
                   "Convert video antar format (MP4/MOV/MKV/WEBM/AVI/FLV/WMV), bisa banyak sekaligus.", "film",
                   "video ubah format mp4 mov mkv webm avi flv wmv ffmpeg"),
-            _tool("webm-mp4", "webm_to_mp4_page", ".MP4", "Webm ke MP4",
+            _tool("webm-mp4", "video_converter_page", ".MP4", "Webm ke MP4",
                   "Pintasan Video Converter dengan format sumber .webm dan tujuan MP4.", "film",
-                  "webm mp4 video"),
+                  "webm mp4 video", params={"preset": "webm-mp4"}),
         ],
     },
     {
