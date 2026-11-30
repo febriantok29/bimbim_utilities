@@ -1,0 +1,15 @@
+<h2>Isi cache sekarang &middot; {{ summary.total_size_h }}</h2>
+{% if summary.exists %}
+<ul class="file-list">
+  {% for section in summary.sections %}
+  <li><div class="file-list-row"><strong>{{ section.name }}</strong><span class="file-meta">{{ section.size_h }}</span></div></li>
+  {% endfor %}
+</ul>
+{% if summary.git_checkouts %}
+<p class="thumb-name">Checkout git per paket (satu folder per commit):
+  {% for name, count in summary.git_checkouts.items() %}{{ name }} &times;{{ count }}{% if not loop.last %}, {% endif %}{% endfor %}
+</p>
+{% endif %}
+{% else %}
+<p>Folder cache belum ada.</p>
+{% endif %}

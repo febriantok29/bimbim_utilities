@@ -10,6 +10,7 @@ from pathlib import Path
 
 from flask import Flask, flash, redirect, render_template, request, url_for
 
+import registry
 from tools import (
     csv_merger,
     drive_downloader,
@@ -23,11 +24,28 @@ from tools import (
     remove_bg_utils,
     text_to_spreadsheet,
     video_converter,
-    webm_to_mp4,
 )
 
 app = Flask(__name__)
 app.secret_key = "bimbim-utilities-dev"
+
+
+@app.context_processor
+def inject_registry():
+    tool = registry.active_tool(request.endpoint, request.args)
+    return {
+        "categories": registry.CATEGORIES,
+        "active_tool": tool,
+        "active_category": registry.active_category(request.endpoint, tool),
+        "tool_count": len(registry.all_tools()),
+        "cross_listed": registry.cross_listed,
+        "palette_items": [
+            {"key": t["key"], "title": t["title"], "desc": t["desc"], "keywords": t["keywords"],
+             "category": c["title"], "url": url_for(t["endpoint"], **t["params"])}
+            for c in registry.CATEGORIES for t in c["tools"]
+        ],
+        "tool_url": lambda t: url_for(t["endpoint"], **t["params"]),
+    }
 
 
 def to_data_uri(path: Path) -> str:
@@ -74,6 +92,16 @@ def human_size(n: int) -> str:
             return f"{n:.0f}{unit}"
         n /= 1024
     return f"{n:.0f}TB"
+
+
+def form_int(name: str, minimum: int, maximum: int | None, label: str) -> int | None:
+    """Field angka opsional dari form: kosong -> None, tidak valid -> ValueError berisi pesan untuk flash."""
+    raw = request.form.get(name, "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or int(raw) < minimum or (maximum is not None and int(raw) > maximum):
+        raise ValueError(f"{label} harus angka {minimum}-{maximum}." if maximum else f"{label} harus angka minimal {minimum}.")
+    return int(raw)
 
 
 def parse_int_list(raw: str) -> list[int]:
@@ -185,19 +213,27 @@ def csv_merger_page():
 # ---------------- Image converter ----------------
 @app.route("/image-converter", methods=["GET", "POST"])
 def image_converter_page():
+    # ?mode=compress hanya memilih preset tampilan; mesin dan endpoint-nya sama dengan convert
+    mode = "compress" if (request.form.get("mode") or request.args.get("mode")) == "compress" else "convert"
     if request.method == "GET":
-        return render_template("image_converter.html")
+        return render_template("image_converter.html", mode=mode)
 
+    back = redirect(url_for("image_converter_page", mode=mode))
     files = [f for f in request.files.getlist("images") if f.filename]
-    target_format = request.form.get("target_format", "jpg").strip().lower()
+    target_format = request.form.get("target_format", "keep" if mode == "compress" else "jpg").strip().lower()
     if not files:
         flash("Pilih minimal 1 gambar.")
-        return redirect(url_for("image_converter_page"))
-    max_kb_raw = request.form.get("max_kb", "").strip()
-    if max_kb_raw and (not max_kb_raw.isdigit() or int(max_kb_raw) < 10):
-        flash("Ukuran maks harus angka minimal 10 KB.")
-        return redirect(url_for("image_converter_page"))
-    max_kb = int(max_kb_raw) if max_kb_raw else None
+        return back
+    if target_format != "keep" and target_format not in image_converter.FORMAT_MAP:
+        flash("Format tujuan tidak dikenal.")
+        return back
+    try:
+        max_kb = form_int("max_kb", 10, None, "Ukuran maks (KB)")
+        quality = form_int("quality", 1, 100, "Kualitas") if mode == "compress" else None
+        max_side = form_int("max_side", 50, None, "Sisi terpanjang maks (px)") if mode == "compress" else None
+    except ValueError as e:
+        flash(str(e))
+        return back
 
     tmpdir = tempfile.TemporaryDirectory()
     input_dir = Path(tmpdir.name) / "input"
@@ -206,27 +242,28 @@ def image_converter_page():
 
     source_extensions = set()
     for f in files:
-        f.save(input_dir / f.filename)
-        source_extensions.add(Path(f.filename).suffix.lstrip("."))
+        name = Path(f.filename).name
+        f.save(input_dir / name)
+        source_extensions.add(Path(name).suffix.lstrip("."))
 
-    image_converter.convert_images(input_dir, output_dir, list(source_extensions), target_format, max_kb)
+    image_converter.convert_images(input_dir, output_dir, list(source_extensions), target_format, max_kb, quality, max_side)
 
     outputs = sorted(output_dir.iterdir()) if output_dir.exists() else []
     if not outputs:
         tmpdir.cleanup()
-        flash("Konversi gagal, tidak ada file dihasilkan.")
-        return redirect(url_for("image_converter_page"))
+        flash("Proses gagal, tidak ada file dihasilkan.")
+        return back
 
     items = as_items(outputs)
     custom_name = request.form.get("filename", "")
     if len(outputs) == 1:
         if custom_name.strip():
-            items[0]["name"] = output_filename(custom_name, "", target_format)
+            items[0]["name"] = output_filename(custom_name, "", outputs[0].suffix.lstrip("."))
         zip_result = None
     else:
-        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "gambar-dikonversi", "zip"))
+        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "gambar-dikompres" if mode == "compress" else "gambar-dikonversi", "zip"))
     tmpdir.cleanup()
-    return render_template("image_converter.html", result={"files": items, "zip": zip_result})
+    return render_template("image_converter.html", mode=mode, result={"files": items, "zip": zip_result})
 
 
 # ---------------- Envelope label ----------------
@@ -273,27 +310,59 @@ def pdf_merge():
     if request.method == "GET":
         return render_template("pdf/merge.html")
 
-    files = [f for f in request.files.getlist("pdfs") if f.filename]
+    back = redirect(url_for("pdf_merge"))
+    files = [f for f in request.files.getlist("files") if f.filename]
     if len(files) < 2:
-        flash("Pilih minimal 2 file PDF untuk digabung.")
-        return redirect(url_for("pdf_merge"))
+        flash("Pilih minimal 2 file (PDF atau gambar) untuk digabung.")
+        return back
+    output = request.form.get("output", "pdf")
+    fmt = request.form.get("fmt", "PNG").upper()
+    if output not in ("pdf", "image_pages", "image_long") or fmt not in ("PNG", "JPEG"):
+        flash("Pilihan hasil tidak dikenal.")
+        return back
+    try:
+        dpi = form_int("dpi", 72, 300, "DPI") or 150
+    except ValueError as e:
+        flash(str(e))
+        return back
 
     tmpdir = tempfile.TemporaryDirectory()
     paths = []
-    for f in files:
-        p = Path(tmpdir.name) / f.filename
+    for i, f in enumerate(files, start=1):
+        p = Path(tmpdir.name) / f"{i:03d}_{Path(f.filename).name}"  # prefix menjaga urutan & mencegah nama kembar
         f.save(p)
         paths.append(p)
 
-    out_path = Path(tmpdir.name) / "merged.pdf"
-    pdf_utils.merge_pdfs(paths, out_path)
+    merged = Path(tmpdir.name) / "merged.pdf"
+    custom_name = request.form.get("filename", "")
     default_base = f"{Path(files[0].filename).stem}_gabungan"
-    result = {
-        "data_uri": to_data_uri(out_path),
-        "filename": output_filename(request.form.get("filename", ""), default_base, "pdf"),
-    }
-    tmpdir.cleanup()
-    return render_template("pdf/merge.html", result=result)
+    try:
+        pdf_utils.merge_documents(paths, merged)
+        if output == "pdf":
+            result = {"data_uri": to_data_uri(merged), "filename": output_filename(custom_name, default_base, "pdf")}
+            return render_template("pdf/merge.html", result=result)
+
+        ext = "png" if fmt == "PNG" else "jpg"
+        pages = pdf_utils.render_pages(merged, dpi)
+        out_dir = Path(tmpdir.name) / "images"
+        out_dir.mkdir()
+        if output == "image_long":
+            out = out_dir / output_filename(custom_name, f"{default_base}_panjang", ext)
+            pdf_utils.stack_vertical(pages).save(out, fmt, **({"quality": 90} if fmt == "JPEG" else {}))
+            outputs = [out]
+        else:
+            outputs = []
+            for n, img in enumerate(pages, start=1):
+                out = out_dir / f"{Path(default_base).name}_page{n:03d}.{ext}"
+                img.save(out, fmt, **({"quality": 90} if fmt == "JPEG" else {}))
+                outputs.append(out)
+        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, f"{default_base}_halaman", "zip")) if output == "image_pages" else None
+        return render_template("pdf/merge.html", result={"files": as_items(outputs), "zip": zip_result})
+    except ValueError as e:
+        flash(str(e))
+        return back
+    finally:
+        tmpdir.cleanup()
 
 
 @app.route("/pdf-utils/split", methods=["GET", "POST"])
@@ -916,40 +985,10 @@ def text_to_spreadsheet_page():
 
 
 # ---------------- Webm to mp4 ----------------
-@app.route("/webm-to-mp4", methods=["GET", "POST"])
+@app.route("/webm-to-mp4")
 def webm_to_mp4_page():
-    if request.method == "GET":
-        return render_template("webm_to_mp4.html")
-
-    files = [f for f in request.files.getlist("webm") if f.filename]
-    if not files:
-        flash("Pilih minimal 1 file .webm.")
-        return redirect(url_for("webm_to_mp4_page"))
-
-    tmpdir = tempfile.TemporaryDirectory()
-    outputs = []
-    for f in files:
-        in_path = Path(tmpdir.name) / f.filename
-        f.save(in_path)
-        out_path = Path(tmpdir.name) / f"{in_path.stem}.mp4"
-        if webm_to_mp4.convert_webm_to_mp4(in_path, out_path):
-            outputs.append(out_path)
-
-    if not outputs:
-        tmpdir.cleanup()
-        flash("Konversi gagal. Pastikan ffmpeg terpasang di server.")
-        return redirect(url_for("webm_to_mp4_page"))
-
-    items = as_items(outputs)
-    custom_name = request.form.get("filename", "")
-    if len(outputs) == 1:
-        if custom_name.strip():
-            items[0]["name"] = output_filename(custom_name, "", "mp4")
-        zip_result = None
-    else:
-        zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "video-dikonversi", "zip"))
-    tmpdir.cleanup()
-    return render_template("webm_to_mp4.html", result={"files": items, "zip": zip_result})
+    # Link lama tetap hidup; webm -> mp4 sudah bagian dari Video Converter
+    return redirect(url_for("video_converter_page"))
 
 
 # ---------------- Video converter ----------------
@@ -1228,7 +1267,7 @@ def flutter_cache_cleanup_page():
         return render_template(
             "flutter_cache_cleanup.html",
             root=str(default_cache_root()),
-            summary=cache_summary_view(),
+            cache_path=flutter_cache_cleanup.pub_cache_dir(),
         )
 
     root = parse_root_dir(request.form.get("root", ""))
@@ -1265,17 +1304,23 @@ def flutter_cache_cleanup_page():
         return render_template(
             "flutter_cache_cleanup.html",
             root=str(root),
-            summary=cache_summary_view(),
+            cache_path=flutter_cache_cleanup.pub_cache_dir(),
             result=result,
         )
 
     return render_template(
         "flutter_cache_cleanup.html",
         root=str(root),
-        summary=cache_summary_view(),
+        cache_path=flutter_cache_cleanup.pub_cache_dir(),
         preview=gc_preview_view(gc, unregistered),
         project_count=len(projects),
     )
+
+
+@app.route("/flutter-cache-cleanup/summary")
+def flutter_cache_cleanup_summary():
+    # Dipisah dari halaman: `du` atas ~/.pub-cache bisa berdetik-detik, jadi dimuat setelah halaman terbuka
+    return render_template("_cache_summary.html", summary=cache_summary_view())
 
 
 @app.route("/flutter-cache-cleanup/register", methods=["POST"])

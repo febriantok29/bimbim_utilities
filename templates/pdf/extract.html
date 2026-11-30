@@ -4,7 +4,6 @@
 {% block title %}PDF Extract{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Ambil Halaman', 'extract') }}
-{% include "pdf/_tabs.html" %}
 
 {% if picker %}
   {{ page_grid_select(picker, 'pages', url_for('pdf_extract'), 'Ambil Jadi PDF Baru') }}

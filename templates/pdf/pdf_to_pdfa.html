@@ -3,7 +3,6 @@
 {% block title %}PDF ke PDF/A{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'PDF ke PDF/A', 'text') }}
-{% include "pdf/_tabs.html" %}
 <p>Convert PDF ke format arsip PDF/A-2b (font ter-embed, standar untuk penyimpanan jangka panjang/legal). Kalau ada halaman yang berupa scan/gambar di dalam PDF-nya, halaman itu ikut di-OCR biar teksnya tetap bisa di-search.</p>
 <p>Butuh <code>tesseract</code> + <code>ghostscript</code> terpasang di server (<code>brew install tesseract tesseract-lang ghostscript</code>). File besar/banyak bisa lama karena diproses sinkron.</p>
 <form method="post" enctype="multipart/form-data" data-loading-text="Mengonversi ke PDF/A…">

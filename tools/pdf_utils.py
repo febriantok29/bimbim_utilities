@@ -306,6 +306,84 @@ def markdown_to_pdf(md_text: str, output_path: Path) -> None:
     writer.close()
 
 
+A4_PORTRAIT = (595, 842)
+IMAGE_PAGE_MARGIN = 24
+MAX_STACKED_HEIGHT = 30000
+
+
+def merge_documents(paths: List[Path], output_path: Path) -> int:
+    """Merge PDFs and images (in the given order) into one PDF. Returns page count.
+
+    PDF pages are copied as-is. Each image becomes an A4 page (orientation follows the image),
+    scaled to fit inside a margin, with EXIF rotation applied.
+    """
+    import fitz
+    from io import BytesIO
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    out = fitz.open()
+    for path in paths:
+        if path.suffix.lower() == ".pdf":
+            try:
+                with fitz.open(path) as src:
+                    out.insert_pdf(src)
+            except Exception as e:
+                raise ValueError(f"Gagal membaca {path.name}: {e}") from e
+            continue
+        try:
+            with Image.open(path) as img:
+                img = ImageOps.exif_transpose(img)
+                has_alpha = img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info)
+                buf = BytesIO()
+                # shortcut: gambar di-encode ulang (JPEG q90, PNG bila ada alpha); simpan asli jika ukuran harus identik
+                if has_alpha:
+                    img.convert("RGBA").save(buf, format="PNG")
+                else:
+                    img.convert("RGB").save(buf, format="JPEG", quality=90)
+                width, height = img.size
+        except (UnidentifiedImageError, OSError) as e:
+            raise ValueError(f"{path.name} bukan PDF atau gambar yang dikenal.") from e
+        page_w, page_h = A4_PORTRAIT if height >= width else A4_PORTRAIT[::-1]
+        page = out.new_page(width=page_w, height=page_h)
+        page.insert_image(fitz.Rect(0, 0, page_w, page_h) + (IMAGE_PAGE_MARGIN, IMAGE_PAGE_MARGIN, -IMAGE_PAGE_MARGIN, -IMAGE_PAGE_MARGIN),
+                          stream=buf.getvalue(), keep_proportion=True)
+    count = out.page_count
+    out.save(output_path, garbage=3, deflate=True)
+    out.close()
+    return count
+
+
+def render_pages(pdf_path: Path, dpi: int = 150):
+    """Render every page of a PDF to a PIL image with PyMuPDF (no poppler needed)."""
+    import fitz
+    from PIL import Image
+
+    images = []
+    with fitz.open(pdf_path) as doc:
+        for page in doc:
+            pix = page.get_pixmap(dpi=dpi, alpha=False)
+            images.append(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
+    return images
+
+
+def stack_vertical(images):
+    """Stack images top to bottom on white; narrower ones are scaled up to the widest."""
+    from PIL import Image
+
+    width = max(i.width for i in images)
+    scaled = [i if i.width == width else i.resize((width, round(i.height * width / i.width)), Image.LANCZOS) for i in images]
+    total = sum(i.height for i in scaled)
+    # shortcut: batas 30000 px supaya muat di JPEG (65500 px) dan memori; lebih dari itu pakai DPI lebih kecil / per halaman
+    if total > MAX_STACKED_HEIGHT:
+        raise ValueError(f"Gambar panjang akan setinggi {total} px (maks {MAX_STACKED_HEIGHT}). Kecilkan DPI atau pilih \"per halaman\".")
+    canvas = Image.new("RGB", (width, total), "white")
+    y = 0
+    for img in scaled:
+        canvas.paste(img, (0, y))
+        y += img.height
+    return canvas
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="PDF Utilities - merge, split, extract, rotate, convert",

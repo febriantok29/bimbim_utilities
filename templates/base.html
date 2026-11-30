@@ -6,57 +6,73 @@
 <title>{% block title %}bimbim utilities{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body data-nav="closed"{% if active_tool %} data-tool-key="{{ active_tool.key }}"{% endif %}>
 {% from "_icons.html" import icon %}
-<header>
-  <a class="brand" href="{{ url_for('index') }}">
-    <span class="brand-name">bimbim</span>
-    <span class="brand-tag mono">.utilities</span>
-  </a>
-  <details class="nav-menu">
-    <summary>
-      {{ icon('grid') }} Tools
-      {% if request.endpoint != 'index' %}<span class="nav-menu-dot"></span>{% endif %}
-    </summary>
-    <div class="nav-menu-panel">
-      <div class="nav-group">
-        <h3 class="nav-group-title">Gambar &amp; Video</h3>
-        <a href="{{ url_for('image_converter_page') }}" class="{{ 'active' if request.endpoint == 'image_converter_page' }}">{{ icon('image') }} Image Converter</a>
-        <a href="{{ url_for('remove_bg_page') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('remove_bg') }}">{{ icon('layers') }} Remove Background</a>
-        <a href="{{ url_for('webm_to_mp4_page') }}" class="{{ 'active' if request.endpoint == 'webm_to_mp4_page' }}">{{ icon('film') }} Webm→Mp4</a>
-        <a href="{{ url_for('video_converter_page') }}" class="{{ 'active' if request.endpoint == 'video_converter_page' }}">{{ icon('film') }} Video Converter</a>
+<a class="skip-link" href="#main">Lewati ke konten</a>
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Menu tool">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-name">bimbim</span>
+      <span class="brand-tag mono">.utilities</span>
+    </a>
+    <button type="button" class="search-trigger" data-palette-open>
+      {{ icon('search', 16) }}<span>Cari tool…</span><kbd>Ctrl K</kbd>
+    </button>
+    <nav class="nav">
+      <a class="nav-home" href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>{{ icon('grid', 16) }}<span>Semua tool</span></a>
+      {% for c in categories %}
+      <details class="nav-group"{% if active_category and active_category.key == c.key %} open{% endif %}>
+        <summary>
+          <span class="nav-group-title">{{ c.title }}</span>
+          <span class="nav-group-chevron">{{ icon('chevron', 14) }}</span>
+        </summary>
+        {% set ns = namespace(group=none) %}
+        {% for t in c.tools %}
+          {% if t.group and t.group != ns.group %}<h4 class="nav-subtitle">{{ t.group }}</h4>{% set ns.group = t.group %}{% endif %}
+          <a href="{{ tool_url(t) }}"{% if active_tool and active_tool.key == t.key %} aria-current="page"{% endif %}>{{ icon(t.icon, 16) }}<span>{{ t.title }}</span></a>
+        {% endfor %}
+        {% set shared = cross_listed(c.key) %}
+        {% if shared %}
+          <h4 class="nav-subtitle">Terkait</h4>
+          {% for t in shared %}
+          <a href="{{ tool_url(t) }}"{% if active_tool and active_tool.key == t.key %} aria-current="page"{% endif %}>{{ icon(t.icon, 16) }}<span>{{ t.title }}</span></a>
+          {% endfor %}
+        {% endif %}
+      </details>
+      {% endfor %}
+    </nav>
+  </aside>
+  <div class="scrim" data-nav-close></div>
+
+  <div class="content">
+    <header class="topbar">
+      <button type="button" class="menu-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Buka menu">{{ icon('menu', 20) }}</button>
+      <nav class="crumbs" aria-label="Breadcrumb">
+        <a href="{{ url_for('index') }}">Beranda</a>
+        {% if active_category %}<span class="crumb-sep">/</span>
+          {% if active_category.endpoint and active_tool %}<a href="{{ url_for(active_category.endpoint) }}">{{ active_category.title }}</a>{% else %}<span>{{ active_category.title }}</span>{% endif %}
+        {% endif %}
+        {% if active_tool %}<span class="crumb-sep">/</span><span aria-current="page" data-crumb-current>{{ active_tool.title }}</span>{% endif %}
+      </nav>
+    </header>
+    <main id="main">
+      {% with messages = get_flashed_messages() %}
+        {% if messages %}
+          <ul class="flashes" role="alert">
+            {% for message in messages %}<li>{{ message }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      {% endwith %}
+      <div class="page">
+        {% block content %}{% endblock %}
       </div>
-      <div class="nav-group">
-        <h3 class="nav-group-title">PDF &amp; Dokumen</h3>
-        <a href="{{ url_for('pdf_utils_page') }}" class="{{ 'active' if request.endpoint and request.endpoint.startswith('pdf_') }}">{{ icon('pdf') }} PDF Utils</a>
-        <a href="{{ url_for('ocr_page') }}" class="{{ 'active' if request.endpoint == 'ocr_page' }}">{{ icon('text') }} OCR</a>
-        <a href="{{ url_for('envelope_label_page') }}" class="{{ 'active' if request.endpoint == 'envelope_label_page' }}">{{ icon('label') }} Label Amplop</a>
-      </div>
-      <div class="nav-group">
-        <h3 class="nav-group-title">Data &amp; Keuangan</h3>
-        <a href="{{ url_for('csv_merger_page') }}" class="{{ 'active' if request.endpoint == 'csv_merger_page' }}">{{ icon('csv') }} CSV Merger</a>
-        <a href="{{ url_for('text_to_spreadsheet_page') }}" class="{{ 'active' if request.endpoint == 'text_to_spreadsheet_page' }}">{{ icon('sheet') }} Text ke Spreadsheet</a>
-      </div>
-      <div class="nav-group">
-        <h3 class="nav-group-title">Utilitas Lain</h3>
-        <a href="{{ url_for('qr_page') }}" class="{{ 'active' if request.endpoint == 'qr_page' }}">{{ icon('qr') }} QR Code Generator</a>
-        <a href="{{ url_for('drive_downloader_page') }}" class="{{ 'active' if request.endpoint == 'drive_downloader_page' }}">{{ icon('drive') }} Drive Downloader</a>
-        <a href="{{ url_for('flutter_cleanup_page') }}" class="{{ 'active' if request.endpoint == 'flutter_cleanup_page' }}">{{ icon('trash') }} Flutter Cleanup</a>
-        <a href="{{ url_for('flutter_cache_cleanup_page') }}" class="{{ 'active' if request.endpoint == 'flutter_cache_cleanup_page' }}">{{ icon('trash') }} Flutter Package Cache</a>
-      </div>
-    </div>
-  </details>
-</header>
-<main>
-  {% with messages = get_flashed_messages() %}
-    {% if messages %}
-      <ul class="flashes">
-        {% for message in messages %}<li>{{ message }}</li>{% endfor %}
-      </ul>
-    {% endif %}
-  {% endwith %}
-  {% block content %}{% endblock %}
-</main>
+    </main>
+    <footer class="site-footer">
+      <span class="mono">bimbim.utilities</span>
+      <span>{{ tool_count }} tool · berjalan lokal di mesin ini</span>
+    </footer>
+  </div>
+</div>
 <div id="loading-overlay" class="loading-overlay" hidden>
   <div class="loading-box">
     <div class="spinner"></div>
@@ -65,21 +81,16 @@
     <div class="shimmer-line short"></div>
   </div>
 </div>
-<script>
-document.addEventListener('submit', (e) => {
-  const form = e.target;
-  if (form.tagName !== 'FORM' || e.defaultPrevented) return;
-  const overlay = document.querySelector('#loading-overlay');
-  document.querySelector('#loading-text').textContent = form.dataset.loadingText || 'Memproses…';
-  overlay.hidden = false;
-  form.querySelectorAll('button[type="submit"], button:not([type])').forEach((b) => b.disabled = true);
-});
-
-document.querySelectorAll('.nav-menu').forEach((menu) => {
-  document.addEventListener('click', (e) => {
-    if (menu.open && !menu.contains(e.target)) menu.open = false;
-  });
-});
-</script>
+<dialog id="palette" class="palette" aria-label="Cari tool">
+  <div class="palette-input">
+    {{ icon('search', 18) }}
+    <input id="palette-q" type="search" placeholder="Cari tool… (mis. compress, pdf, qr)" autocomplete="off" role="combobox" aria-controls="palette-list" aria-expanded="true">
+    <kbd>Esc</kbd>
+  </div>
+  <ul id="palette-list" class="palette-list" role="listbox" aria-label="Hasil pencarian"></ul>
+  <p id="palette-empty" class="palette-empty" hidden>Tidak ada tool yang cocok. Coba kata kunci lain.</p>
+</dialog>
+<script id="palette-data" type="application/json">{{ palette_items|tojson }}</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

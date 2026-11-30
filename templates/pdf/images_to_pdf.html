@@ -3,7 +3,6 @@
 {% block title %}Images to PDF{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Gambar ke PDF', 'images-to-pdf') }}
-{% include "pdf/_tabs.html" %}
 <form method="post" enctype="multipart/form-data">
   <label>Gambar (bisa pilih lebih dari 1)</label>
   <input type="file" name="images" accept="image/*" multiple required>

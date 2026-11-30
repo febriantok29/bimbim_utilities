@@ -1,14 +1,17 @@
 {% from "_icons.html" import icon %}
 
-{% macro tool_card(url, tag, title, description, icon_name) %}
-<a class="tool-card" href="{{ url }}">
-  <div class="tool-card-top">
-    {{ icon(icon_name, 22) }}
-    <span class="tool-tag mono">{{ tag }}</span>
-  </div>
-  <h2>{{ title }}</h2>
-  <p>{{ description }}</p>
-</a>
+{% macro tool_card(t, url) %}
+<article class="tool-card" data-tool-key="{{ t.key }}">
+  <a class="tool-card-link" href="{{ url }}">
+    <span class="tool-card-icon">{{ icon(t.icon, 20) }}</span>
+    <span class="tool-card-body">
+      <strong class="tool-card-title">{{ t.title }}</strong>
+      <span class="tool-card-desc">{{ t.desc }}</span>
+    </span>
+  </a>
+  <span class="tool-tag mono">{{ t.tag }}</span>
+  <button type="button" class="fav" data-fav="{{ t.key }}" data-title="{{ t.title }}" aria-pressed="false">{{ icon('star', 16) }}</button>
+</article>
 {% endmacro %}
 
 {% macro page_head(tag, title, icon_name) %}
@@ -19,4 +22,13 @@
     <h1>{{ title }}</h1>
   </div>
 </div>
+{% endmacro %}
+
+{# Tab antar halaman yang satu entri menu (mis. Flutter Build / Package Cache). tabs = registry tool["tabs"] #}
+{% macro sibling_tabs(tabs, current) %}
+<nav class="tabs" aria-label="Bagian">
+  {% for label, endpoint in tabs %}
+  <a href="{{ url_for(endpoint) }}"{% if current == endpoint %} class="active" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
 {% endmacro %}

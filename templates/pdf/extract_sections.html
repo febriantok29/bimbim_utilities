@@ -3,7 +3,6 @@
 {% block title %}Pisah per Bagian{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Pisah per Bagian', 'split') }}
-{% include "pdf/_tabs.html" %}
 <p>Cocok buat pisah PDF besar (skripsi, laporan) jadi beberapa file sekaligus berdasarkan rentang halaman — mis. Abstrak, Bab 1, Bab 2, dst. Tidak pakai preview per-halaman (PDF besar bisa lambat kalau di-render semua) — cukup ketik rentang halamannya.</p>
 <form method="post" enctype="multipart/form-data" data-loading-text="Memisah PDF per bagian…">
   <label>File PDF</label>
