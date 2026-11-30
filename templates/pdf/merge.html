@@ -3,7 +3,6 @@
 {% block title %}PDF Merge{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Gabung PDF', 'merge') }}
-{% include "pdf/_tabs.html" %}
 <form method="post" enctype="multipart/form-data">
   <label>File PDF yang mau digabung (minimal 2, urutan sesuai urutan dipilih)</label>
   <input type="file" name="pdfs" accept=".pdf" multiple required>
