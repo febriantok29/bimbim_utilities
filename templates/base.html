@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body data-nav="closed"{% if active_tool %} data-tool-key="{{ active_tool.key }}"{% endif %}>
+<script>try { if (localStorage.getItem("bimbim.side") === "collapsed") document.body.dataset.side = "collapsed"; } catch (e) {}</script>
 {% from "_icons.html" import icon %}
 <a class="skip-link" href="#main">Lewati ke konten</a>
 <div class="app">
@@ -46,7 +47,7 @@
 
   <div class="content">
     <header class="topbar">
-      <button type="button" class="menu-btn" aria-controls="sidebar" aria-expanded="false" aria-label="Buka menu">{{ icon('menu', 20) }}</button>
+      <button type="button" class="menu-btn" aria-controls="sidebar" aria-expanded="true" aria-label="Tutup menu">{{ icon('menu', 20) }}</button>
       <nav class="crumbs" aria-label="Breadcrumb">
         <a href="{{ url_for('index') }}">Beranda</a>
         {% if active_category %}<span class="crumb-sep">/</span>

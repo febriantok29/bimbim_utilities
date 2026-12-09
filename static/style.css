@@ -218,7 +218,7 @@ kbd {
 }
 
 .menu-btn {
-  display: none;
+  display: inline-flex;
   align-items: center;
   margin: 0;
   padding: 6px;
@@ -260,6 +260,11 @@ main {
   border-top: 1px solid var(--border);
   font-size: 0.78rem;
   color: var(--text-muted);
+}
+
+@media (min-width: 900px) {
+  body[data-side="collapsed"] .app { grid-template-columns: minmax(0, 1fr); }
+  body[data-side="collapsed"] .sidebar { display: none; }
 }
 
 @media (max-width: 899px) {
