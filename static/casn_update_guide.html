@@ -1,0 +1,33 @@
+<div class="casn-guide">
+  <p class="casn-guide-lead">BKN tidak lagi mengizinkan program mengambil datanya, jadi data diambil lewat browsermu sendiri. Cukup sekitar 2 menit dan butuh <strong>komputer</strong> (Windows atau Mac), bukan HP.</p>
+  <div class="casn-os" role="group" aria-label="Sistem operasi">
+    <button type="button" data-os="win" aria-pressed="false">Windows</button>
+    <button type="button" data-os="mac" aria-pressed="false">Mac</button>
+  </div>
+  <ol class="casn-steps">
+    <li>
+      <h4>Buka halaman formasi BKN</h4>
+      <p>Buka <a href="https://sscasn.bkn.go.id/daftar-formasi/" target="_blank" rel="noopener">sscasn.bkn.go.id/daftar-formasi</a> di Chrome, Edge, atau Firefox, lalu tunggu sampai halamannya selesai dimuat.</p>
+    </li>
+    <li>
+      <h4>Buka Console</h4>
+      <p data-for="win">Tekan <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>J</kbd> (Chrome atau Edge), atau <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>K</kbd> (Firefox).</p>
+      <p data-for="mac">Tekan <kbd>⌘</kbd> + <kbd>Option</kbd> + <kbd>J</kbd> (Chrome atau Edge), atau <kbd>⌘</kbd> + <kbd>Option</kbd> + <kbd>K</kbd> (Firefox).</p>
+      <p class="hint">Kalau tidak terbuka: menu ⋮ (atau ☰) → Alat lainnya → Alat pengembang, lalu pilih tab <em>Console</em>. Safari belum disarankan.</p>
+    </li>
+    <li>
+      <h4>Salin dan tempel skrip</h4>
+      <p><button type="button" class="btn-secondary" data-casn-copy>Salin skrip</button> Klik di bagian bawah Console, tempel dengan <span data-for="win"><kbd>Ctrl</kbd> + <kbd>V</kbd></span><span data-for="mac"><kbd>⌘</kbd> + <kbd>V</kbd></span>, lalu tekan <kbd>Enter</kbd>.</p>
+      <p class="hint">Kalau muncul peringatan soal menempel, ketik <code>allow pasting</code>, tekan Enter, lalu tempel ulang skripnya.</p>
+      <details>
+        <summary>Lihat isi skrip</summary>
+        <p class="hint">Skrip hanya membaca data formasi yang memang tampil di situs BKN dan menyimpannya sebagai file di komputermu. Tidak ada yang dikirim ke mana pun.</p>
+        <textarea readonly rows="12" spellcheck="false" id="casn-script-text" aria-label="Isi skrip" data-casn-script>@@SCRIPT@@</textarea>
+      </details>
+    </li>
+    <li>
+      <h4>Tunggu file terunduh</h4>
+      <p>Setelah beberapa detik, Console menulis <em>Selesai: … formasi</em> dan file <code>formasi-bkn.json</code> masuk ke folder Downloads (Unduhan). Kalau muncul tulisan <em>Gagal</em>, kirim tulisan itu ke pembuat file ini.</p>
+    </li>
+  </ol>
+</div>
