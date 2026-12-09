@@ -55,3 +55,18 @@ dmypy.json
 
 # graphify
 graphify-out/
+
+# Cache data CASN (hasil sinkron API BKN)
+cache/
+
+# hasil build CASN (berisi data, dibuat ulang lewat casn_offline/build.py)
+casn_offline/formasi-casn.html
+
+# cadangan data CASN lokal (data BKN, tidak untuk git)
+backup/
+
+# salinan hasil build CASN (berisi data)
+casn_offline/dibagikan/
+
+# berkas lokal pembuat salinan
+casn_offline/private/
