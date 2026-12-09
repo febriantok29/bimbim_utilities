@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 import base64
+import ipaddress
 import mimetypes
 import re
 import shutil
 import tempfile
+from urllib.parse import urlsplit
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from flask import Flask, Response, flash, redirect, render_template, request, url_for
 
 import registry
 from tools import (
+    brew_update,
     csv_merger,
     drive_downloader,
     envelope_label,
@@ -1346,6 +1349,48 @@ def flutter_cache_cleanup_register_status():
     from flask import jsonify
 
     return jsonify(flutter_cache_cleanup.registration_status())
+
+
+# ---------------- Homebrew update (khusus lokal) ----------------
+@app.before_request
+def _brew_local_only():
+    # Menjalankan perintah di mesin ini. remote_addr saja tidak cukup (halaman web lain di browser juga datang dari
+    # loopback), jadi Host harus localhost dan Origin, bila ada, harus sama dengan Host.
+    if request.endpoint not in ("brew_page", "brew_run", "brew_status"):
+        return None
+    try:
+        ip = ipaddress.ip_address(request.remote_addr or "")
+        local = (ip.ipv4_mapped or ip).is_loopback if ip.version == 6 else ip.is_loopback
+    except ValueError:
+        local = False
+    host = urlsplit("//" + request.host).hostname
+    origin = request.headers.get("Origin")
+    if not local or host not in ("localhost", "127.0.0.1", "::1") or (origin and urlsplit(origin).netloc != request.host):
+        return Response("Hanya bisa dari komputer ini.", status=403)
+
+
+@app.route("/brew")
+def brew_page():
+    return render_template("brew_update.html", brew=brew_update.find_brew(), steps=[t for t, _ in brew_update.STEPS])
+
+
+@app.route("/brew/run", methods=["POST"])
+def brew_run():
+    from flask import jsonify
+
+    brew = brew_update.find_brew()
+    if not brew:
+        return jsonify({"error": "Homebrew tidak ditemukan di komputer ini."}), 400
+    if not brew_update.start_update(brew):
+        return jsonify({"error": "Update masih berjalan."}), 409
+    return jsonify({"started": True})
+
+
+@app.route("/brew/status")
+def brew_status():
+    from flask import jsonify
+
+    return jsonify(brew_update.status(request.args.get("since", 0, type=int)))
 
 
 if __name__ == "__main__":
