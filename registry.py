@@ -100,6 +100,10 @@ CATEGORIES = [
                              "flutter_cache_cleanup_register", "flutter_cache_cleanup_register_status",
                              "flutter_cache_cleanup_summary"],
                   tabs=[("Build", "flutter_cleanup_page"), ("Package Cache", "flutter_cache_cleanup_page")]),
+            _tool("casn-filter", "casn_formasi_page", ".CASN", "Filter Formasi CASN",
+                  "Cari dan filter formasi CPNS/PPPK dari data BKN, dengan cache dan pembaruan lewat browser.", "sheet",
+                  "casn cpns pppk formasi sscasn bkn lowongan jabatan instansi filter",
+                  endpoints=["casn_formasi_page", "casn_formasi_update", "casn_formasi_export"]),
         ],
     },
 ]

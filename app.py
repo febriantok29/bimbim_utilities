@@ -7,11 +7,14 @@ import shutil
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlencode
 
-from flask import Flask, flash, redirect, render_template, request, url_for
+from markupsafe import Markup, escape
+from flask import Flask, Response, flash, redirect, render_template, request, url_for
 
 import registry
 from tools import (
+    casn_formasi,
     csv_merger,
     drive_downloader,
     envelope_label,
@@ -1346,6 +1349,228 @@ def flutter_cache_cleanup_register_status():
     from flask import jsonify
 
     return jsonify(flutter_cache_cleanup.registration_status())
+
+
+# ---------------- Filter formasi CASN ----------------
+CASN_PAGE_SIZE = 50
+
+# Filter kunci yang selalu tampil di panel; tiap baris memetakan satu kontrol ke baris filter r{i}_*.
+# "age" = satu isian umur yang menjadi dua filter (usia_min <= umur dan usia_max >= umur).
+CASN_KEY_FILTERS = [
+    {"id": "jenis", "label": "Jenis pengadaan", "kind": "pick", "field": "jenis_pengadaan", "op": "in", "op_not": "not_in"},
+    {"id": "instansi", "label": "Instansi", "kind": "pick", "field": "instansi", "op": "in", "op_not": "not_in"},
+    {"id": "jabatan", "label": "Jabatan", "kind": "pick", "field": "nama_jabatan", "op": "in", "op_not": "not_in"},
+    {"id": "prodi", "label": "Program studi", "kind": "pick", "field": "nama_pendidikan", "op": "is_any", "op_not": "is_none"},
+    {"id": "wilayah", "label": "Wilayah", "kind": "pick", "field": "wilayah", "op": "in", "op_not": "not_in", "more": True},
+    {"id": "unit", "label": "Unit kerja", "kind": "pick", "field": "unit_kerja", "op": "is_any", "op_not": "is_none", "more": True},
+    {"id": "kuota", "label": "Kuota minimal", "kind": "number", "field": "jumlah", "op": "gte", "more": True},
+    {"id": "usia", "label": "Usia saya", "kind": "age"},
+]
+CASN_SORTS = [("jumlah:desc", "Kuota terbesar"), ("jumlah:asc", "Kuota terkecil"), ("penghasilan_max:desc", "Gaji tertinggi"),
+              ("usia_max:desc", "Batas usia tertinggi"), ("instansi:asc", "Instansi A–Z"), ("nama_jabatan:asc", "Jabatan A–Z")]
+
+
+app.add_template_filter(casn_formasi.rich, "rich_text")
+
+
+@app.template_filter("num_id")
+def num_id(n) -> str:
+    return f"{n:,}".replace(",", ".") if isinstance(n, (int, float)) else "–"
+
+
+def age_label(iso: str) -> str:
+    secs = int((datetime.now().astimezone() - datetime.fromisoformat(iso)).total_seconds())
+    if secs < 60:
+        return "baru saja"
+    for unit, size in (("hari", 86400), ("jam", 3600), ("menit", 60)):
+        if secs >= size:
+            return f"{secs // size} {unit} lalu"
+
+
+def casn_view_args() -> dict:
+    """Filter + urutan + pengelompokan dari query string, dipakai bersama oleh halaman dan ekspor."""
+    filters, warnings = casn_formasi.parse_filters(request.args)
+    sort = request.args.get("sort", "")
+    group = request.args.get("group", "")
+    gsort = request.args.get("gsort", "")
+    gsort = gsort if gsort in ("label", "count", "quota") else "quota"
+    desc = request.args.get("dir") == "desc"
+    order = request.args.get("order", "")  # pilihan dropdown "Urutkan", mis. jumlah:desc; menang atas sort/dir
+    if order in dict(CASN_SORTS):
+        sort, _, d = order.partition(":")
+        desc = d == "desc"
+    elif order == "-":  # "Bawaan": buang urutan dari klik kepala kolom
+        sort, desc = "", False
+    per = request.args.get("per", CASN_PAGE_SIZE, type=int)
+    return {"filters": filters, "warnings": warnings,
+            "sort": sort if sort in casn_formasi.COLUMN_BY_KEY else "",
+            "desc": desc, "order": order if order in dict(CASN_SORTS) else "",
+            "q": request.args.get("q", "").strip()[:100], "x": request.args.get("x", "").strip()[:100], "starred": request.args.get("starred") == "1",
+            "per": per if per in casn_formasi.PAGE_SIZES else CASN_PAGE_SIZE,
+            "group": group if group in casn_formasi.GROUP_LABELS else "",
+            "gsort": gsort,
+            "gdesc": request.args.get("gdir", "asc" if gsort == "label" else "desc") != "asc"}
+
+
+def casn_current_rows(data: dict) -> tuple[list[dict], dict]:
+    view = casn_view_args()
+    rows = casn_formasi.search_rows(casn_formasi.apply_filters(data["rows"], view["filters"]), view["q"], view["x"])
+    if view["starred"]:
+        marks = casn_formasi.marks_load()
+        rows = [r for r in rows if marks.get(str(r["id"]), {}).get("starred")]
+    if view["sort"]:
+        rows = casn_formasi.sort_rows(rows, view["sort"], view["desc"])
+    return rows, view
+
+
+def casn_drilldown_url(group: str, label: str) -> str:
+    """Query sekarang + satu baris filter yang membuka isi kelompok `label`; pengelompokan dilepas."""
+    d = casn_formasi.drilldown_filter(group, label)
+    items = [(k, v) for k, v in request.args.items(multi=True) if k not in ("group", "gsort", "gdir", "page")]
+    n = 1 + max((int(k[1:].split("_")[0]) for k, _ in items if re.match(r"r\d+_", k)), default=-1)
+    items += [(f"r{n}_f", d["field"]), (f"r{n}_o", d["op"])] + [(f"r{n}_v", v) for v in d["values"]]
+    return url_for("casn_formasi_page") + "?" + urlencode(items)
+
+
+def casn_chips(view: dict, qs) -> list[dict]:
+    """Filter aktif sebagai chip; tiap chip membawa tautan yang membuang filter itu saja."""
+    filters, chips, used = view["filters"], [], set()
+    age = {f["field"]: f for f in filters}
+    if (a := age.get("usia_min")) and (b := age.get("usia_max")) and a["op"] == "lte" and b["op"] == "gte" and a["values"] == b["values"]:
+        chips.append({"text": f"Usia saya: {a['values'][0]}", "drop": [a["idx"], b["idx"]]})
+        used = {a["idx"], b["idx"]}
+    chips += [{"text": casn_formasi.describe_filter(f), "drop": [f["idx"]], "neg": f["op"] in ("not_in", "is_none")} for f in filters if f["idx"] not in used]
+    out = [{"text": c["text"], "neg": c.get("neg", False), "url": "?" + qs(page=None, **{f"r{i}_{k}": None for i in c["drop"] for k in "fov"})} for c in chips]
+    if view["q"]:
+        out.append({"text": f"Cari: {view['q']}", "url": "?" + qs(page=None, q=None)})
+    if view["x"]:
+        out.append({"text": f"Tanpa kata: {view['x']}", "neg": True, "url": "?" + qs(page=None, x=None)})
+    if view["starred"]:
+        out.append({"text": "Tertandai saja", "url": "?" + qs(page=None, starred=None)})
+    return out
+
+
+@app.route("/casn-formasi")
+def casn_formasi_page():
+    data = casn_formasi.load()
+    ctx = {"data": data}
+    if data:
+        rows, view = casn_current_rows(data)
+        group = view["group"]
+        groups = casn_formasi.sort_groups(casn_formasi.group_rows(rows, group), view["gsort"], view["gdesc"]) if group else None
+        items = groups if group else rows
+        per = view["per"]
+        pages = max(1, -(-len(items) // per))
+        page = min(max(request.args.get("page", 1, type=int), 1), pages)
+        for w in view["warnings"]:
+            flash(w)
+
+        def qs(**overrides):  # query sekarang dengan perubahan; nilai None berarti buang
+            pairs = [(k, v) for k, v in request.args.items(multi=True) if k not in overrides]
+            pairs += [(k, v) for k, v in overrides.items() if v is not None]
+            return urlencode(pairs)
+
+        marks = casn_formasi.marks_load()
+
+        facet_map = casn_formasi.facets(data["rows"], view["filters"])
+        shown = items[(page - 1) * per: page * per]
+        ctx.update(
+            view, rows=None if group else shown, groups=shown if group else None, page=page, pages=pages,
+            summary=casn_formasi.summary(rows), qs=qs, age=age_label(data["fetched_at"]),
+            fetched=datetime.fromisoformat(data["fetched_at"]).astimezone().strftime("%d %b %Y %H:%M"),
+            page_size=per, page_sizes=casn_formasi.PAGE_SIZES, sorts=CASN_SORTS,
+            page_args=[(k, v) for k, v in request.args.items(multi=True) if k != "page"],
+            marks=marks, star_total=sum(1 for m in marks.values() if m.get("starred")), chips=casn_chips(view, qs), toolbar_args=[(k, v) for k, v in request.args.items(multi=True) if k not in ("q", "per", "order", "page", "starred", "group")],
+            total_items=len(items), unit="kelompok" if group else "baris",
+            group_options=casn_formasi.GROUPABLE, group_label=casn_formasi.GROUP_LABELS.get(group),
+            group_multi=group in ("group_pendidikan", "nama_pendidikan"),
+            max_quota=max((g["quota"] for g in groups), default=1) or 1 if group else 1,
+            drill=lambda label: casn_drilldown_url(group, label),
+            schema={
+                "columns": [{k: c[k] for k in ("key", "label", "type")} for c in casn_formasi.COLUMNS],
+                "operators": {c["key"]: casn_formasi.operators_for(c) for c in casn_formasi.COLUMNS},
+                "facets": facet_map,
+                "facet_groups": casn_formasi.facet_groups(facet_map),
+                "filters": view["filters"],
+                "key_filters": CASN_KEY_FILTERS,
+                "adv_start": 20,  # indeks r{i} untuk baris filter lanjutan; 0-19 dipakai filter kunci
+            },
+        )
+    return render_template("casn_formasi.html", **ctx)
+
+
+@app.route("/casn-formasi/mark", methods=["POST"])
+def casn_formasi_mark():
+    """Bintang + catatan satu formasi. Body JSON: {id, starred?, note?}. Hanya id yang ada di data yang diterima."""
+    from flask import jsonify
+
+    body = request.get_json(silent=True) or {}
+    data = casn_formasi.load()
+    row_id = str(body.get("id", ""))
+    if not data or not any(str(r["id"]) == row_id for r in data["rows"]):
+        return jsonify({"error": "Formasi tidak dikenal."}), 404
+    starred = body.get("starred")
+    note = body.get("note")
+    marks = casn_formasi.marks_set(row_id, starred if isinstance(starred, bool) else None, note if isinstance(note, str) else None)
+    return jsonify({"mark": marks.get(row_id, {"starred": False, "note": ""}), "total": sum(1 for m in marks.values() if m.get("starred"))})
+
+
+MAX_CASN_UPLOAD = 100 * 1024 * 1024
+
+
+@app.route("/casn-formasi/perbarui", methods=["GET", "POST"])
+def casn_formasi_update():
+    """Panduan mengambil data dari browser (BKN memblokir program) + unggah file hasilnya."""
+    if request.method == "POST":
+        f = request.files.get("file")
+        try:
+            if not f or not f.filename:
+                raise RuntimeError("Pilih file formasi-bkn.json dulu.")
+            raw = f.read(MAX_CASN_UPLOAD + 1)
+            if len(raw) > MAX_CASN_UPLOAD:
+                raise RuntimeError("File terlalu besar (maksimal 100 MB).")
+            data = casn_formasi.import_data(raw)
+        except RuntimeError as e:
+            flash(str(e))
+            return redirect(url_for("casn_formasi_update"))
+        d = data["diff"]
+        flash(f"Data diperbarui: {num_id(data['count'])} formasi (baru {num_id(d['added'])}, hilang {num_id(d['removed'])}, "
+              f"berubah {num_id(d['changed'])}).")
+        return redirect(url_for("casn_formasi_page"))
+    static = Path(app.static_folder)
+    guide = (static / "casn_update_guide.html").read_text(encoding="utf-8").replace(
+        "@@SCRIPT@@", str(escape((static / "casn_ambil_data_bkn.js").read_text(encoding="utf-8"))))
+    data = casn_formasi.load()
+    return render_template("casn_formasi_update.html", guide=Markup(guide), data=data,
+                           age=age_label(data["fetched_at"]) if data else None)
+
+
+@app.route("/casn-formasi/export")
+def casn_formasi_export():
+    data = casn_formasi.load()
+    if not data:
+        flash("Belum ada data di cache, perbarui data dulu sebelum ekspor.")
+        return redirect(url_for("casn_formasi_page"))
+    rows, view = casn_current_rows(data)
+    marks = casn_formasi.marks_load()
+    ids = [i for i in request.args.get("ids", "").split(",") if i][:500]  # baris yang dicentang di tabel
+    if ids:
+        by_id = {str(r["id"]): r for r in data["rows"]}
+        rows = [by_id[i] for i in ids if i in by_id]
+    fmt = "xlsx" if request.args.get("format") == "xlsx" else "csv"
+    as_groups = request.args.get("scope") == "groups" and view["group"]
+    try:
+        if as_groups:
+            groups = casn_formasi.sort_groups(casn_formasi.group_rows(rows, view["group"]), view["gsort"], view["gdesc"])
+            body = casn_formasi.export_groups(groups, view["group"], fmt)
+        else:
+            body = casn_formasi.export_xlsx(rows, marks) if fmt == "xlsx" else casn_formasi.export_csv(rows, marks)
+    except RuntimeError as e:
+        flash(str(e))
+        return redirect(url_for("casn_formasi_page"))
+    mimes = {"csv": "text/csv; charset=utf-8", "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}
+    name = f"{'ringkasan' if as_groups else 'formasi'}-casn-{datetime.now():%Y%m%d}.{fmt}"
+    return Response(body, mimetype=mimes[fmt], headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 if __name__ == "__main__":
