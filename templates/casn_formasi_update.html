@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Perbarui data CASN{% endblock %}
+{% block content %}
+{{ page_head('.CASN', 'Perbarui data formasi', 'sheet') }}
+<div class="casn">
+  <p class="casn-status-text">
+    {% if data %}Data sekarang: <strong>{{ data.count|num_id }}</strong> formasi, diperbarui {{ age }}.{% else %}Belum ada data di cache.{% endif %}
+    <a href="{{ url_for('casn_formasi_page') }}">Kembali ke filter</a>
+  </p>
+  {{ guide }}
+  <form class="casn-update-file" method="post" enctype="multipart/form-data">
+    <h4>Pilih file hasil unduhan</h4>
+    <input type="file" name="file" accept=".json,application/json" required>
+    <button type="submit">Muat data</button>
+    <p class="hint">File lama dicadangkan otomatis ke folder <code>backup/</code>. File yang rusak atau jauh lebih kecil dari data sekarang ditolak dan tidak mengubah apa pun.</p>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='casn_update.js') }}"></script>{% endblock %}

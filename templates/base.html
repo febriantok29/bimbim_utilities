@@ -92,5 +92,6 @@
 </dialog>
 <script id="palette-data" type="application/json">{{ palette_items|tojson }}</script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

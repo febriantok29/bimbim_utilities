@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% from "_icons.html" import icon %}
+{% block title %}Filter Formasi CASN{% endblock %}
+{% block content %}
+{{ page_head('.CASN', 'Filter Formasi CASN', 'sheet') }}
+<div class="casn">
+  <form class="casn-status" method="get" action="{{ url_for('casn_formasi_update') }}">
+    {% if data %}
+    <div class="casn-status-text" title="Formasi CPNS/PPPK dari portal SSCASN (BKN), disimpan di cache lokal. Terakhir diperbarui {{ fetched }}{% if data.diff and not data.diff.first %}; pembaruan terakhir: +{{ data.diff.added|num_id }} baru, −{{ data.diff.removed|num_id }} hilang, {{ data.diff.changed|num_id }} berubah{% endif %}.">
+      <strong>{{ data.count|num_id }}</strong> formasi <span class="casn-sep">·</span> diperbarui {{ age }}
+    </div>
+    <button type="submit" class="casn-sync btn-secondary">{{ icon('refresh', 14) }} Perbarui data</button>
+    {% else %}
+    <div class="casn-status-text">Belum ada data di cache.</div>
+    <button type="submit" class="casn-sync btn-secondary">{{ icon('refresh', 14) }} Ambil data pertama kali</button>
+    {% endif %}
+  </form>
+
+  {% if data %}
+  <div class="casn-layout">
+  <aside class="casn-rail" id="casn-rail" aria-label="Filter">
+    <div class="casn-rail-head">
+      <h2>Filter</h2>
+      {% if chips %}<span class="casn-count">{{ chips|length }} aktif</span><a class="casn-reset" href="{{ url_for('casn_formasi_page') }}">Reset</a>{% endif %}
+      <button type="button" class="casn-rail-x" id="casn-rail-close" aria-label="Sembunyikan filter" title="Sembunyikan filter">«</button>
+    </div>
+    <div class="casn-rail-scroll">
+      <form id="casn-form" method="get" action="{{ url_for('casn_formasi_page') }}" data-loading-text="Memfilter…">
+        <div id="casn-keys" class="casn-keys"></div>
+        <details class="casn-more" id="casn-more">
+          <summary>Filter lainnya <span class="hint">wilayah, unit kerja, kuota</span></summary>
+          <div id="casn-more-keys" class="casn-keys"></div>
+        </details>
+        <div class="casn-key casn-key-x">
+          <label class="casn-key-label" for="casn-x">Kecualikan kata</label>
+          <input type="text" id="casn-x" name="x" value="{{ x }}" placeholder="mis. guru, wali asuh" autocomplete="off" maxlength="100">
+          <span class="hint">dicocokkan ke jabatan, instansi, lokasi</span>
+        </div>
+        <details class="casn-adv" id="casn-adv">
+          <summary>Filter lanjutan <span class="hint">gaji, disabilitas, persyaratan</span></summary>
+          <div id="casn-rows" class="casn-rows"></div>
+          <p id="casn-empty" class="hint" hidden>Belum ada filter lanjutan.</p>
+          <button type="button" id="casn-add" class="btn-secondary">+ Tambah filter lanjutan</button>
+        </details>
+        {% if sort %}<input type="hidden" name="sort" value="{{ sort }}"><input type="hidden" name="dir" value="{{ 'desc' if desc else 'asc' }}">{% endif %}
+        {% if group %}<input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="gsort" value="{{ gsort }}"><input type="hidden" name="gdir" value="{{ 'desc' if gdesc else 'asc' }}">{% endif %}
+        {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+        {% if starred %}<input type="hidden" name="starred" value="1">{% endif %}
+        {% if per != 50 %}<input type="hidden" name="per" value="{{ per }}">{% endif %}
+      </form>
+      <details class="casn-profile" id="casn-profile">
+        <summary>Profil saya <span class="hint">opsional, tersimpan di browser ini</span></summary>
+        <div class="casn-profile-grid" id="casn-profile-grid"></div>
+        <div class="casn-profile-actions">
+          <button type="button" id="casn-profile-apply">Pakai profil</button>
+          <button type="button" id="casn-profile-clear" class="btn-secondary">Hapus profil</button>
+          <span class="hint" id="casn-profile-msg" role="status"></span>
+        </div>
+      </details>
+      <details class="casn-saved" id="casn-saved" hidden>
+        <summary>Filter tersimpan</summary>
+        <ul id="casn-saved-list" class="casn-chips"></ul>
+        <span class="casn-save-new">
+          <input type="text" id="casn-save-name" placeholder="Nama untuk filter saat ini" aria-label="Nama filter" maxlength="60" autocomplete="off">
+          <button type="button" id="casn-save" class="btn-secondary">Simpan</button>
+        </span>
+      </details>
+    </div>
+    <div class="casn-rail-foot"><button type="submit" form="casn-form">Terapkan filter</button></div>
+  </aside>
+  <div class="casn-main">
+  {% set cur = (sort ~ ':' ~ ('desc' if desc else 'asc')) if sort else '' %}
+  <form class="casn-toolbar" method="get" action="{{ url_for('casn_formasi_page') }}">
+    {% for k, v in toolbar_args %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <div class="casn-searchrow">
+      <div class="casn-search">
+        <label for="casn-q" class="sr-only">Cari cepat</label>
+        <svg class="casn-search-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="casn-q" name="q" value="{{ q }}" placeholder="Cari jabatan, instansi, lokasi, prodi. Awali -kata untuk membuang" autocomplete="off">
+      </div>
+      <button type="submit" class="sr-only">Cari</button>
+      <button type="button" class="btn-secondary" id="casn-rail-toggle" aria-controls="casn-rail" aria-expanded="true">Filter{% if chips %} ({{ chips|length }}){% endif %}</button>
+    </div>
+    <div class="casn-viewrow">
+      <p class="casn-summary" role="status">
+        <strong>{{ summary.count|num_id }}</strong> formasi cocok
+        <span class="casn-sep">·</span> kuota <strong>{{ summary.quota|num_id }}</strong>
+      </p>
+      {% if not group %}
+      <label class="casn-pillsel" for="casn-order"><span>Urutkan</span>
+        <select id="casn-order" name="order" data-auto>
+          <option value="-"{% if not order and not cur %} selected{% endif %}>Bawaan</option>
+          {% if cur and cur not in sorts|map(attribute=0) %}<option value="" selected>Kolom {{ sort }}</option>{% endif %}
+          {% for value, label in sorts %}<option value="{{ value }}"{% if order == value or (not order and cur == value) %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <label class="casn-star-only" title="Tampilkan hanya formasi yang ditandai"><input type="checkbox" name="starred" value="1" data-auto{% if starred %} checked{% endif %}><span>★ <span class="sr-only">Tertandai saja</span><span id="casn-star-total">{{ star_total }}</span></span></label>
+      <details class="casn-menu casn-cols" id="casn-view">
+        <summary>Tampilan</summary>
+        <div class="casn-cols-pop casn-menu-pop casn-view-pop">
+          <div class="casn-field"><label for="casn-group">Kelompokkan</label>
+            <select id="casn-group" name="group" data-auto>
+              <option value="">(tidak)</option>
+              {% for key, label in group_options %}<option value="{{ key }}"{% if key == group %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="casn-field"><label for="casn-per">Per halaman</label>
+            <select id="casn-per" name="per" data-auto>
+              {% for n in page_sizes %}<option value="{{ n }}"{% if n == per %} selected{% endif %}>{{ n }}</option>{% endfor %}
+            </select>
+          </div>
+          {% if not group %}
+          <div class="casn-field"><span class="casn-field-label">Kepadatan</span><button type="button" class="btn-secondary" id="casn-density" aria-pressed="false">Rapat</button></div>
+          <p class="casn-menu-title">Kolom</p>
+          <div id="casn-cols-pop" class="casn-cols-list"></div>
+          {% endif %}
+        </div>
+      </details>
+      {% set exp = qs(page=None, dir=(('desc' if desc else 'asc') if sort else None)) %}
+      <details class="casn-menu casn-cols" id="casn-export">
+        <summary>Ekspor</summary>
+        <div class="casn-cols-pop casn-menu-pop">
+          {% if group %}
+          <a href="{{ url_for('casn_formasi_export') }}?{{ exp }}&amp;format=csv&amp;scope=groups">Ringkasan CSV ({{ total_items|num_id }} kelompok)</a>
+          <a href="{{ url_for('casn_formasi_export') }}?{{ exp }}&amp;format=xlsx&amp;scope=groups">Ringkasan XLSX</a>
+          {% endif %}
+          <a href="{{ url_for('casn_formasi_export') }}?{{ exp }}&amp;format=csv">Detail CSV ({{ summary.count|num_id }} baris)</a>
+          <a href="{{ url_for('casn_formasi_export') }}?{{ exp }}&amp;format=xlsx">Detail XLSX</a>
+          <span id="casn-sel" hidden>
+            <a id="casn-sel-csv" href="#">Ekspor terpilih CSV</a>
+            <a id="casn-sel-xlsx" href="#">XLSX</a>
+          </span>
+          <button type="button" id="casn-copylink">Salin tautan filter</button>
+        </div>
+      </details>
+    </div>
+  </form>
+  <p id="casn-live" class="hint" role="status"></p>
+
+  {% if chips %}
+  <ul class="casn-active" aria-label="Filter aktif">
+    {% for c in chips %}<li{% if c.neg %} class="casn-neg-chip"{% endif %}><span>{{ c.text }}</span><a href="{{ c.url }}" aria-label="Hapus filter {{ c.text }}">✕</a></li>{% endfor %}
+    <li><a class="casn-clear" href="{{ url_for('casn_formasi_page') }}">Hapus semua</a></li>
+  </ul>
+  {% endif %}
+  <noscript><p class="flashes">Builder filter butuh JavaScript. Filter dari URL tetap diterapkan.</p></noscript>
+  <script id="casn-schema" type="application/json">{{ schema|tojson }}</script>
+
+
+  {% macro pager() %}
+  {% if pages > 1 %}
+  <form class="casn-pager" method="get" action="{{ url_for('casn_formasi_page') }}" aria-label="Pindah halaman">
+    {% for k, v in page_args %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <span class="casn-pager-count">{{ unit }} {{ ((page - 1) * page_size + 1)|num_id }}–{{ ([page * page_size, total_items]|min)|num_id }}</span>
+    <span class="casn-pager-nav">
+      {% if page > 1 %}<a href="?{{ qs(page=1) }}" aria-label="Halaman pertama" title="Pertama">«</a><a href="?{{ qs(page=page - 1) }}" rel="prev" aria-label="Halaman sebelumnya" title="Sebelumnya">‹</a>
+      {% else %}<span aria-hidden="true">«</span><span aria-hidden="true">‹</span>{% endif %}
+      <label class="casn-goto">Halaman <input type="number" name="page" min="1" max="{{ pages }}" value="{{ page }}" inputmode="numeric" autocomplete="off"> dari {{ pages|num_id }}</label>
+      <button type="submit" class="sr-only">Pergi</button>
+      {% if page < pages %}<a href="?{{ qs(page=page + 1) }}" rel="next" aria-label="Halaman berikutnya" title="Berikutnya">›</a><a href="?{{ qs(page=pages) }}" aria-label="Halaman terakhir" title="Terakhir">»</a>
+      {% else %}<span aria-hidden="true">›</span><span aria-hidden="true">»</span>{% endif %}
+    </span>
+  </form>
+  {% endif %}
+  {% endmacro %}
+
+  {{ pager() }}
+
+  {% if group %}
+  <p class="hint casn-group-note">
+    <strong>{{ total_items|num_id }}</strong> kelompok per <strong>{{ group_label }}</strong>.
+    {% if group_multi %}Satu formasi bisa masuk lebih dari satu kelompok, jadi jumlah antar kelompok bisa melebihi total.{% endif %}
+  </p>
+  <div class="casn-group-sort" role="group" aria-label="Urutkan kelompok">
+    Urutkan:
+    {% for key, label in [('quota', 'Kuota'), ('count', 'Jumlah formasi'), ('label', 'Nama')] %}
+    <a href="?{{ qs(gsort=key, gdir=('asc' if gsort == key and gdesc else ('asc' if key == 'label' and gsort != 'label' else 'desc')), page=None) }}"{% if gsort == key %} aria-current="true"{% endif %}>{{ label }}{% if gsort == key %} {{ '▼' if gdesc else '▲' }}{% endif %}</a>
+    {% endfor %}
+  </div>
+  <ol class="casn-groups">
+    {% for g in groups %}
+    <li class="casn-group">
+      <details>
+        <summary>
+          <span class="casn-g-label">{{ g.label }}</span>
+          <span class="casn-g-num">{{ g.count|num_id }} formasi</span>
+          <span class="casn-g-num">kuota {{ g.quota|num_id }}</span>
+          <span class="casn-bar" style="--w: {{ (g.quota * 100 / max_quota)|round(1) }}%" aria-hidden="true"></span>
+        </summary>
+        <div class="casn-g-body">
+          <table class="casn-table">
+            <thead><tr><th scope="col">Jabatan</th><th scope="col">Instansi</th><th scope="col">Lokasi</th><th scope="col">Kuota</th></tr></thead>
+            <tbody>
+              {% for r in g.sample %}
+              <tr><td>{{ r.nama_jabatan }}</td><td>{{ r.instansi }}</td><td>{{ (r.lokasi_formasi or '').split(' | ')|last }}</td><td class="casn-num">{{ r.jumlah|num_id }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <p class="casn-g-more">
+            {% if g.count > g.sample|length %}Menampilkan {{ g.sample|length }} dengan kuota terbesar. {% endif %}
+            <a href="{{ drill(g.label) }}">Lihat semua {{ g.count|num_id }} formasi →</a>
+          </p>
+        </div>
+      </details>
+    </li>
+    {% else %}
+    <li class="casn-empty">Tidak ada formasi yang cocok dengan filter ini.</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <div class="table-scroll casn-table-wrap">
+    {# key, label, sortable key atau '', tampil bawaan #}
+    {% set heads = [('instansi', 'Instansi', 'instansi', true), ('jabatan', 'Jabatan', 'nama_jabatan', true), ('jenis', 'Jenis', 'jenis_pengadaan', true),
+                    ('pendidikan', 'Pendidikan', 'group_pendidikan', true), ('prodi', 'Program studi', '', false), ('lokasi', 'Lokasi', 'lokasi_formasi', true),
+                    ('kuota', 'Kuota', 'jumlah', true), ('usia', 'Usia', 'usia_max', true), ('gaji', 'Gaji', 'penghasilan_max', true),
+                    ('event', 'Event', 'nama_event', false)] %}
+    <table class="casn-table" id="casn-table" data-mark-url="{{ url_for('casn_formasi_mark') }}" data-export="{{ url_for('casn_formasi_export') }}">
+      <thead>
+        <tr>
+          <th scope="col" class="casn-th-ctl"><input type="checkbox" id="casn-all" aria-label="Pilih semua baris di halaman ini"></th>
+          {% for key, label, skey, shown in heads %}
+          {% set active = skey and sort == skey %}
+          <th scope="col" data-col="{{ key }}" data-label="{{ label }}"{% if not shown %} data-default-hidden hidden{% endif %}{% if active %} aria-sort="{{ 'descending' if desc else 'ascending' }}"{% endif %}>
+            {% if skey %}<a class="casn-sort" href="?{{ qs(sort=skey, dir=('desc' if active and not desc else 'asc'), order=None, page=None) }}">{{ label }}<span aria-hidden="true" class="casn-arrow">{{ ('▼' if desc else '▲') if active else '⇅' }}</span></a>{% else %}{{ label }}{% endif %}
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        {% set pr = r.nama_pendidikan.split(' | ') if r.nama_pendidikan else [] %}
+        {% set mk = marks.get(r.id|string, {}) %}
+        <tr>
+          <td class="casn-td-ctl">
+            <input type="checkbox" class="casn-pick" value="{{ r.id }}" aria-label="Pilih {{ r.nama_jabatan }}">
+            <button type="button" class="casn-star" data-id="{{ r.id }}" aria-pressed="{{ 'true' if mk.starred else 'false' }}" aria-label="Tandai {{ r.nama_jabatan }}">★</button>
+            <button type="button" class="casn-exp" aria-expanded="false" aria-controls="casn-d{{ r.id }}" aria-label="Detail {{ r.nama_jabatan }}">▸</button>
+          </td>
+          <td data-col="instansi">{{ r.instansi }}</td>
+          <td data-col="jabatan" class="casn-jab">{{ r.nama_jabatan }}<span class="casn-hasnote" data-note-for="{{ r.id }}" title="{{ mk.note }}"{% if not mk.note %} hidden{% endif %}> ✎</span></td>
+          <td data-col="jenis">{{ r.jenis_pengadaan }}<span class="casn-sub">{{ r.jenis_formasi }}</span></td>
+          <td data-col="pendidikan">{{ r.group_pendidikan or '–' }}</td>
+          <td data-col="prodi" hidden>{{ pr[:3]|join('; ') or '–' }}{% if pr|length > 3 %}<span class="casn-sub">+{{ pr|length - 3 }} lainnya, lihat detail</span>{% endif %}</td>
+          <td data-col="lokasi" class="casn-loc">{{ (r.lokasi_formasi or '').split(' | ')|last }}</td>
+          <td data-col="kuota" class="casn-num">{{ r.jumlah|num_id }}</td>
+          <td data-col="usia" class="casn-num">{{ r.usia_min if r.usia_min is not none else '' }}–{{ r.usia_max if r.usia_max is not none else '' }}</td>
+          <td data-col="gaji" class="casn-num">{% if r.penghasilan_min is not none %}{{ r.penghasilan_min|num_id }}<span class="casn-sub">s/d {{ r.penghasilan_max|num_id }}</span>{% else %}–{% endif %}</td>
+          <td data-col="event" hidden>{{ r.nama_event }}</td>
+        </tr>
+        <tr class="casn-detail-row" id="casn-d{{ r.id }}" hidden>
+          <td colspan="11">
+            <div class="casn-detail-body">
+              <div class="casn-note">
+                <label for="casn-n{{ r.id }}">Catatan saya</label>
+                <textarea id="casn-n{{ r.id }}" class="casn-note-input" data-id="{{ r.id }}" rows="2" maxlength="500" placeholder="mis. tanya HRD soal batas usia">{{ mk.note }}</textarea>
+                <button type="button" class="btn-secondary casn-copy" data-text="{{ r.nama_jabatan }} | {{ r.instansi }} | {{ (r.lokasi_formasi or '').split(' | ')|last }} | kuota {{ r.jumlah }} | usia {{ r.usia_min }}-{{ r.usia_max }}">Salin ringkasan</button>
+              </div>
+              <p class="casn-meta">{{ r.nama_event }} · <span class="mono">{{ r.jabatan_kode }}</span></p>
+              {% if r.jobdesc %}<h4>Uraian tugas</h4><p class="casn-pre">{{ r.jobdesc }}</p>{% endif %}
+              {% if pr %}<h4>Program studi ({{ pr|length }})</h4><p class="casn-scroll">{{ pr|join('; ') }}</p>{% endif %}
+              <h4>Lokasi / unit kerja</h4>
+              <ul class="casn-path">{% for part in (r.lokasi_formasi or '').split(' | ') %}<li>{{ part }}</li>{% endfor %}</ul>
+              <h4>Persyaratan dokumen ({{ (r.persyaratan or [])|length }})</h4>
+              <ol class="casn-reqs">
+                {% for p in (r.persyaratan or []) %}<li>{{ p.nama|rich_text }}{% if p.mandatory not in (1, '1') %} <em>(opsional)</em>{% endif %}</li>{% else %}<li>–</li>{% endfor %}
+              </ol>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="casn-empty">Tidak ada formasi yang cocok dengan filter ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% endif %}
+
+  {{ pager() }}
+  </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{% if data %}<script src="{{ url_for('static', filename='casn_filter.js') }}"></script>{% endif %}{% endblock %}
