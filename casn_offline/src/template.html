@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Filter formasi CPNS/PPPK dari portal SSCASN (BKN), jalan offline dari satu file.">
+<title>Filter Formasi CASN</title>
+<style>
+@@CSS@@
+</style>
+</head>
+<body data-side="collapsed">
+<a class="skip-link" href="#main">Lewati ke konten</a>
+<div class="app">
+  <div class="content">
+    <header class="topbar">
+      <nav class="crumbs" aria-label="Breadcrumb"><span>.CASN</span><span class="crumb-sep">/</span><span aria-current="page">Filter Formasi CASN</span></nav>
+    </header>
+    <main id="main">
+      <div class="page">
+        <div class="page-head">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 9v12"/></svg>
+          <div>
+            <span class="tool-tag mono">.CASN</span>
+            <h1>Filter Formasi CASN</h1>
+          </div>
+        </div>
+        <div id="app" class="casn"></div>
+        <noscript><p class="flashes">Halaman ini butuh JavaScript untuk menyaring data.</p></noscript>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <span class="mono">.CASN</span>
+      <span>Data per <span id="casn-foot-date">@@DATE@@</span> · jalan offline dari satu file</span>
+    </footer>
+  </div>
+</div>
+<dialog id="casn-update" class="casn-dialog" aria-labelledby="casn-update-title">
+  <div class="casn-dialog-head">
+    <h3 id="casn-update-title">Perbarui data formasi</h3>
+    <button type="button" class="btn-secondary" id="casn-update-close">Tutup</button>
+  </div>
+  @@GUIDE@@
+  <div class="casn-update-file">
+    <h4>Pilih file hasil unduhan</h4>
+    <input type="file" id="casn-update-file" accept=".json,application/json">
+    <p class="hint" id="casn-update-msg" role="status"></p>
+    <p class="hint" id="casn-update-reset" hidden>Sekarang memakai data yang kamu muat sendiri. <button type="button" class="btn-secondary" id="casn-update-reset-btn">Pakai data bawaan file</button></p>
+  </div>
+</dialog>
+<script id="casn-data" type="text/plain" data-fetched="@@FETCHED@@" data-v="@@VER@@">@@DATA@@</script>
+<script>
+@@EXTRA@@
+</script>
+<script>
+@@ENGINE@@
+</script>
+<script>
+@@RENDER@@
+</script>
+<script>
+@@UPDATE@@
+</script>
+<script>window.casnHooks = { manual: true }; // cegah casn_filter.js jalan sendiri sebelum data dimuat</script>
+<script>
+@@FILTER@@
+</script>
+<script>
+@@STANDALONE@@
+</script>
+</body>
+</html>
