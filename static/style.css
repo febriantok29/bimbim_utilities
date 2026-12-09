@@ -262,6 +262,11 @@ main {
   color: var(--text-muted);
 }
 
+@media (min-width: 900px) {
+  body[data-side="collapsed"] .app { grid-template-columns: minmax(0, 1fr); }
+  body[data-side="collapsed"] .sidebar { display: none; }
+}
+
 @media (max-width: 899px) {
   .app { display: block; }
   .sidebar {
@@ -959,3 +964,408 @@ video { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; ba
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* ---------- Filter Formasi CASN ---------- */
+.casn { max-width: none; }
+.casn-status-text { color: var(--text-muted); }
+.casn-status-text strong { color: var(--text); }
+.casn-sep { margin: 0 4px; opacity: 0.5; }
+.casn-diff { font-family: var(--font-mono); font-size: 0.8rem; }
+.casn-sync { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.casn-summary { margin: 0 0 4px; color: var(--text); }
+
+.casn-table { margin-top: 0; font-size: 0.82rem; }
+.casn-table th { position: sticky; top: 0; white-space: nowrap; }
+.casn-table th a { color: inherit; text-decoration: none; }
+.casn-table th a:hover { color: var(--accent-text); }
+.casn-table td { vertical-align: top; }
+.casn-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.casn-sub { display: block; font-size: 0.72rem; color: var(--text-muted); }
+.casn-loc { max-width: 260px; }
+.casn-empty { text-align: center; padding: 28px 10px; color: var(--text-muted); }
+
+.casn-detail-body { max-width: none; column-width: 480px; column-gap: 28px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-weight: 400; user-select: text; }
+.casn-detail-body h4 { break-after: avoid; margin: 12px 0 4px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.casn-detail-body h4:first-of-type { margin-top: 4px; }
+.casn-detail-body p { margin: 0; color: var(--text); }
+.casn-meta { color: var(--text-muted) !important; }
+.casn-pre, .casn-reqs li { white-space: pre-line; }
+.casn-scroll { max-height: 140px; overflow-y: auto; }
+.casn-path, .casn-reqs { margin: 0; padding-left: 20px; }
+.casn-detail-body > div, .casn-path li, .casn-reqs li { break-inside: avoid; }
+.casn-path { list-style: none; padding-left: 0; }
+.casn-path li + li::before { content: "↳ "; color: var(--text-muted); }
+.casn-path li:nth-child(n + 3) { padding-left: 12px; }
+
+.casn-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; max-width: none; margin: 14px 0; font-size: 0.85rem; color: var(--text-muted); }
+.casn-pager a { font-weight: 600; text-decoration: none; padding: 4px 6px; border-radius: 4px; }
+.casn-pager a:hover { background: var(--accent-soft); }
+
+.casn-rows { display: grid; gap: 8px; margin-top: 10px; }
+.casn-row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(190px, 1fr) minmax(220px, 2.2fr) auto; gap: 8px; align-items: start; }
+.casn-row select, .casn-row input { min-width: 0; }
+.casn-val { display: flex; gap: 8px; min-width: 0; }
+.casn-val > input, .casn-val > details { flex: 1; }
+button.casn-rm { margin: 0; width: 38px; padding: 8px 0; background: transparent; color: var(--text-muted); border-color: var(--border); font-size: 1.1rem; line-height: 1; }
+button.casn-rm:hover { color: var(--danger-text); background: var(--danger-bg); opacity: 1; }
+button.btn-secondary { background: transparent; color: var(--accent-text); border-color: var(--accent-strong); }
+button.btn-secondary:hover { background: var(--accent-soft); opacity: 1; }
+
+.casn-check { position: relative; min-width: 0; }
+.casn-check > summary, .casn-check > .casn-check-btn { padding: 9px 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); cursor: pointer; color: var(--text-muted); }
+.casn-check[open] > summary { border-color: var(--accent); color: var(--text); }
+
+@media (max-width: 720px) {
+  .casn-row { grid-template-columns: 1fr auto; }
+  .casn-row select:first-child { grid-row: 1; grid-column: 1; }
+  button.casn-rm { grid-row: 1; grid-column: 2; }
+  .casn-row select:nth-child(2), .casn-row .casn-val { grid-column: 1 / -1; }
+}
+
+.casn-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.casn-chips li { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.casn-chips a { padding: 4px 4px 4px 12px; text-decoration: none; font-weight: 600; }
+button.casn-chip-x { margin: 0; width: auto; padding: 2px 9px 2px 5px; background: transparent; border: 0; color: var(--text-muted); font-size: 1rem; line-height: 1; }
+button.casn-chip-x:hover { color: var(--danger-text); opacity: 1; }
+.casn-save-new { display: inline-flex; gap: 6px; margin-left: auto; }
+.casn-save-new input { width: 220px; padding: 6px 10px; }
+.casn-save-new button { margin: 0; padding: 6px 14px; }
+
+/* Combobox pilihan (kolom kategori) */
+.casn-check > input[type="search"] { margin-top: 6px; }
+.casn-chips-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+button.casn-chip { margin: 0; padding: 3px 10px; font-size: 0.78rem; font-weight: 600; border-radius: 999px; background: var(--surface); color: var(--text-muted); border-color: var(--border); }
+button.casn-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-strong); }
+button.casn-chip:hover { opacity: 1; border-color: var(--accent-strong); }
+.casn-opts { max-height: 240px; overflow-y: auto; margin: 8px 0 0; padding: 4px; list-style: none; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); }
+.casn-opts label { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 6px; font-weight: 400; border-radius: 4px; cursor: pointer; }
+.casn-opts label:hover { background: var(--accent-soft); }
+.casn-opts small { margin-left: auto; color: var(--text-muted); font-family: var(--font-mono); }
+.casn-zero { opacity: 0.55; }
+.casn-opts-note { margin: 4px 2px 0; }
+
+/* Hasil dikelompokkan */
+.casn-group-note { margin: 0 0 8px; }
+.casn-group-sort { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; font-size: 0.85rem; color: var(--text-muted); }
+.casn-group-sort a[aria-current] { font-weight: 700; }
+.casn-groups { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.casn-group { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.casn-group > details > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 18px; align-items: center; padding: 10px 14px; cursor: pointer; }
+.casn-group > details[open] > summary { border-bottom: 1px solid var(--border); background: var(--bg); }
+.casn-g-label { font-weight: 600; overflow-wrap: anywhere; }
+.casn-g-num { font-size: 0.82rem; color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
+.casn-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent-strong) var(--w), var(--border) var(--w)); }
+.casn-g-body { padding: 10px 14px 12px; overflow-x: auto; }
+.casn-g-body .casn-table { margin-top: 0; }
+.casn-g-more { margin: 10px 0 0; font-size: 0.85rem; }
+.casn-group .casn-empty { padding: 20px; }
+
+@media (max-width: 720px) {
+  .casn-group > details > summary { grid-template-columns: 1fr; }
+  .casn-g-num { text-align: left; }
+}
+
+/* Panel filter: filter kunci + filter lanjutan */
+.casn-count { font-size: 0.78rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+.casn-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; margin-top: 12px; }
+.casn-key { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.casn-key-label { font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+.casn-key input[type="number"] { margin: 0; min-width: 0; }
+.casn-key > .casn-check > summary, .casn-key > .casn-check > .casn-check-btn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casn-key > .casn-check > summary.casn-has, .casn-key > .casn-check > .casn-check-btn.casn-has { color: var(--text); border-color: var(--accent-strong); }
+.casn-pop { margin-top: 6px; }
+.casn-key .casn-check[open] > .casn-pop, .casn-profile .casn-check[open] > .casn-pop {
+  position: absolute; z-index: 20; left: 0; right: 0; min-width: 280px; margin-top: 4px; padding: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.casn-key .casn-opts { margin-top: 8px; }
+.casn-pop > input[type="search"] { width: 100%; margin: 0; }
+.casn-adv { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.casn-adv > summary { cursor: pointer; font-weight: 600; font-size: 0.88rem; }
+.casn-adv > summary .hint { font-weight: 400; margin-left: 6px; }
+.casn-adv .casn-rows { margin-bottom: 10px; }
+
+.casn-active { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -6px 0 16px; padding: 0; list-style: none; }
+.casn-active li { display: inline-flex; align-items: center; border: 1px solid var(--accent-strong); border-radius: 999px; background: var(--accent-soft); font-size: 0.82rem; }
+.casn-active li > span { padding: 3px 4px 3px 12px; color: var(--accent-text); font-weight: 600; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casn-active li > a { padding: 3px 10px 3px 6px; text-decoration: none; color: var(--text-muted); }
+.casn-active li > a:hover { color: var(--danger-text); }
+.casn-active li:last-child { border-color: transparent; background: transparent; }
+.casn-active a.casn-clear { padding: 3px 6px; text-decoration: underline; }
+
+/* Tabel: teks bisa diseleksi, sort jelas, kolom bisa dipilih */
+.casn-th-ctl, .casn-td-ctl { width: 1%; white-space: nowrap; padding-right: 0 !important; }
+.casn-td-ctl > * { vertical-align: middle; }
+button.casn-exp { margin: 0; width: 26px; height: 26px; padding: 0; background: transparent; color: var(--text-muted); border-color: transparent; font-size: 0.9rem; line-height: 1; transition: transform 0.15s; }
+button.casn-exp:hover { color: var(--accent-text); background: var(--accent-soft); opacity: 1; }
+button.casn-exp[aria-expanded="true"] { transform: rotate(90deg); color: var(--accent-text); }
+.casn-jab { font-weight: 600; }
+.casn-detail-row > td { background: var(--surface); }
+a.casn-sort { display: inline-flex; align-items: center; gap: 5px; padding: 2px 6px; margin: -2px -6px; border-radius: 4px; }
+a.casn-sort:hover { background: var(--accent-soft); }
+.casn-arrow { font-size: 0.7rem; opacity: 0.45; }
+th[aria-sort] .casn-arrow { opacity: 1; color: var(--accent-text); }
+.casn-table td, .casn-table th { user-select: text; }
+.casn-dense td, .casn-dense th { padding-top: 3px; padding-bottom: 3px; }
+.casn-dense .casn-sub { display: inline; margin-left: 6px; }
+.casn-dense .casn-loc { max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.casn-cols { position: relative; }
+.casn-cols > summary { cursor: pointer; padding: 9px 14px; border: 1px solid var(--accent-strong); border-radius: 4px; color: var(--accent-text); font-weight: 600; list-style: none; }
+.casn-cols > summary::-webkit-details-marker { display: none; }
+.casn-cols-pop { position: absolute; z-index: 20; right: 0; top: calc(100% + 4px); min-width: 210px; padding: 10px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35); }
+.casn-cols-pop label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-size: 0.88rem; font-weight: 400; color: var(--text); border-radius: 4px; cursor: pointer; }
+.casn-cols-pop label:hover { background: var(--accent-soft); }
+.casn-cols-pop button { margin-top: 6px; }
+
+/* Tandai, catatan, pilih baris */
+.casn-th-ctl input, .casn-td-ctl input[type="checkbox"] { width: 16px; height: 16px; margin: 0 2px; accent-color: var(--accent-strong); cursor: pointer; }
+button.casn-star { margin: 0; width: 26px; height: 26px; padding: 0; background: transparent; border-color: transparent; color: var(--border); font-size: 1.05rem; line-height: 1; }
+button.casn-star:hover { color: var(--accent-text); opacity: 1; background: var(--accent-soft); }
+button.casn-star[aria-pressed="true"] { color: var(--accent-strong); }
+.casn-hasnote { color: var(--accent-text); cursor: help; }
+.casn-note { display: grid; gap: 6px; margin-bottom: 10px; }
+.casn-note label { margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.casn-note textarea { margin: 0; width: 100%; resize: vertical; }
+.casn-note .casn-copy { justify-self: start; margin: 0; padding: 5px 12px; }
+.casn-star-only { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 0.88rem; font-weight: 600; color: var(--text); cursor: pointer; }
+.casn-star-only input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent-strong); }
+#casn-live { min-height: 1.2em; margin: 0 0 6px; }
+
+/* Profil saya (opsional) */
+.casn-profile { margin: -6px 0 16px; padding: 10px 16px; background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; }
+.casn-profile > summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+.casn-profile > summary .hint { font-weight: 400; margin-left: 6px; }
+.casn-profile-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 14px; margin-top: 12px; }
+.casn-profile-grid input[type="number"] { margin: 0; }
+.casn-profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.casn-profile-actions button { margin: 0; }
+
+/* Kecualikan di filter kunci */
+.casn-key-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.casn-neg-sw { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); cursor: pointer; }
+.casn-neg-sw input { width: 14px; height: 14px; margin: 0; accent-color: var(--danger-text); }
+.casn-neg > summary.casn-has, .casn-neg > .casn-check-btn.casn-has { border-color: var(--danger-text) !important; color: var(--danger-text) !important; }
+.casn-neg > summary.casn-has::before, .casn-neg > .casn-check-btn.casn-has::before { content: "bukan: "; font-weight: 600; }
+.casn-key-x { max-width: 460px; margin-top: 12px; }
+.casn-key-x input { margin: 0; }
+.casn-key-x .hint { font-weight: 400; margin-left: 4px; }
+
+/* ---------- Layout: rel filter + hasil ---------- */
+main:has(> .page > .casn), main:has(> .casn) { max-width: 1480px; }
+.casn-layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 24px; align-items: start; }
+.casn-layout[data-rail="closed"] { grid-template-columns: minmax(0, 1fr); }
+.casn-layout[data-rail="closed"] > .casn-rail { display: none; }
+.casn-main { min-width: 0; }
+
+.casn-rail { position: sticky; top: 68px; display: flex; flex-direction: column; max-height: calc(100vh - 84px); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.casn-rail-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.casn-rail-head h2 { margin: 0; font-size: 0.95rem; }
+.casn-reset { margin-left: auto; font-size: 0.82rem; color: var(--text-muted); }
+.casn-rail-x { display: none; margin: 0 0 0 auto; padding: 4px 9px; background: transparent; color: var(--text-muted); border-color: var(--border); }
+.casn-rail-scroll { flex: 1; overflow-y: auto; padding: 14px 16px; display: grid; gap: 14px; align-content: start; }
+.casn-rail-scroll > form { display: grid; gap: 14px; }
+.casn-rail-foot { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface); }
+.casn-rail-foot button { width: 100%; margin: 0; padding: 10px; }
+.casn-rail .casn-keys { grid-template-columns: 1fr; margin-top: 0; gap: 14px; }
+.casn-rail .casn-key .casn-check[open] > .casn-pop, .casn-rail .casn-profile .casn-check[open] > .casn-pop { position: static; min-width: 0; margin-top: 6px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.casn-rail .casn-key-x { max-width: none; margin: 0; }
+.casn-rail .casn-key-x .hint { margin: 0; }
+.casn-more, .casn-adv, .casn-profile, .casn-saved { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); background: transparent; border-radius: 0; }
+.casn-more > summary, .casn-adv > summary, .casn-profile > summary, .casn-saved > summary { cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+.casn-more > summary .hint, .casn-adv > summary .hint, .casn-profile > summary .hint { display: block; margin: 2px 0 0; font-weight: 400; }
+.casn-more[open] > summary, .casn-adv[open] > summary, .casn-profile[open] > summary, .casn-saved[open] > summary { margin-bottom: 12px; }
+.casn-rail .casn-row { grid-template-columns: 1fr auto; }
+.casn-rail .casn-row select:nth-child(2), .casn-rail .casn-row .casn-val { grid-column: 1 / -1; }
+.casn-rail .casn-profile-grid { grid-template-columns: 1fr; margin-top: 0; }
+.casn-rail .casn-save-new { display: grid; grid-template-columns: 1fr auto; margin: 10px 0 0; }
+.casn-rail .casn-save-new input { width: 100%; }
+.casn-rail .casn-chips { margin-top: 0; }
+
+@media (max-width: 1099px) {
+  .casn-layout { grid-template-columns: minmax(0, 1fr); }
+  .casn-js .casn-rail { position: fixed; z-index: 40; inset: 0 auto 0 0; width: min(380px, 100vw); max-height: none; border-radius: 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); }
+  .casn-js .casn-rail-x { display: inline-block; }
+  .casn-js .casn-reset { margin-left: 0; }
+}
+
+/* ---------- Toolbar: cari, tampilan, ekspor ---------- */
+.casn-toolbar { display: grid; gap: 10px; margin: 0 0 14px; }
+.casn-searchrow { display: flex; gap: 8px; align-items: stretch; }
+.casn-search { position: relative; flex: 1; display: block; }
+.casn-search-ico { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+.casn-search input { height: 38px; margin: 0; padding-left: 36px; }
+.casn-searchrow > button { margin: 0; }
+.casn-menu > summary { cursor: pointer; list-style: none; }
+.casn-menu > summary::after { content: " ▾"; font-size: 0.75em; }
+.casn-menu-pop { display: grid; min-width: 230px; gap: 0; padding: 6px; }
+.casn-menu-pop a, .casn-menu-pop button { display: block; width: 100%; margin: 0; padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--text); font-size: 0.85rem; font-weight: 400; text-align: left; text-decoration: none; }
+.casn-menu-pop a:hover, .casn-menu-pop button:hover { background: var(--accent-soft); opacity: 1; }
+.casn-menu-pop #casn-sel { display: grid; border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
+.casn-menu-pop #casn-sel[hidden] { display: none; }
+.casn-active { margin: 0 0 12px; }
+.casn-summary { margin: 0 0 6px; }
+
+/* ---------- Tenang: netral dulu, oranye hanya untuk tindakan utama ---------- */
+.casn { --c-hover: color-mix(in srgb, var(--text) 7%, transparent); --c-line: var(--border); }
+.casn-status { margin: 0 0 18px; padding: 0; background: transparent; border: 0; border-radius: 0; font-size: 0.82rem; }
+.casn-status-text .mono, .casn-diff { font-family: inherit; font-size: inherit; }
+.casn button.btn-secondary, .casn .casn-cols > summary, .casn button.casn-rm, .casn button.casn-rail-x {
+  background: var(--surface); color: var(--text); border: 1px solid var(--c-line); border-radius: 6px; font-weight: 500;
+}
+.casn button.btn-secondary:hover, .casn .casn-cols > summary:hover, .casn .casn-cols[open] > summary { background: var(--c-hover); border-color: var(--text-muted); opacity: 1; }
+.casn button[aria-pressed="true"]#casn-density { background: var(--c-hover); border-color: var(--text-muted); }
+.casn-sync { padding: 6px 12px; font-size: 0.82rem; }
+.casn input:focus-visible, .casn select:focus-visible, .casn button:focus-visible, .casn summary:focus-visible, .casn a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.casn input, .casn select { border-radius: 6px; min-height: 36px; font-size: 0.88rem; }
+
+/* rel */
+.casn-rail { border-radius: 12px; }
+.casn-count { background: var(--c-hover); color: var(--text-muted); }
+.casn-key-label { font-size: 0.7rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.casn-key .casn-check > summary, .casn-key .casn-check > .casn-check-btn { padding: 7px 10px; font-size: 0.88rem; border-radius: 6px; }
+.casn-key > .casn-check > summary.casn-has, .casn-key > .casn-check > .casn-check-btn.casn-has, .casn-check[open] > summary { color: var(--text); border-color: var(--text-muted); }
+.casn-check[open] > summary { box-shadow: 0 0 0 1px var(--text-muted); }
+.casn-opts label:hover, .casn-cols-pop label:hover { background: var(--c-hover); }
+button.casn-chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+button.casn-chip:hover { border-color: var(--text-muted); }
+.casn-neg-sw { padding: 1px 8px; border: 1px solid var(--c-line); border-radius: 999px; font-size: 0.7rem; font-weight: 500; }
+.casn-neg-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.casn-neg-sw:has(input:checked) { background: var(--danger-bg); color: var(--danger-text); border-color: transparent; font-weight: 600; }
+.casn-neg-sw:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.casn-neg > summary.casn-has, .casn-neg > .casn-check-btn.casn-has { background: var(--danger-bg); }
+
+/* chip aktif */
+.casn-active li { background: var(--surface); border: 1px solid var(--c-line); }
+.casn-active li > span { color: var(--text); font-weight: 500; }
+.casn-active li:last-child { border-color: transparent; background: transparent; }
+.casn-active li.casn-neg-chip { background: var(--danger-bg); border-color: transparent; }
+.casn-active li.casn-neg-chip > span { color: var(--danger-text); }
+
+/* toolbar */
+.casn-search input { background: var(--surface); }
+.casn-menu > summary::after { content: ""; display: inline-block; margin-left: 8px; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.casn-menu-pop a:hover, .casn-menu-pop button:hover { background: var(--c-hover); }
+#casn-live:empty { display: none; }
+.casn-summary { margin: 0 0 8px; font-family: var(--font-display); font-size: 1rem; color: var(--text-muted); }
+.casn-summary strong { color: var(--text); font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+/* pager */
+.casn-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 6px 0 10px; font-size: 0.82rem; }
+.casn-pager-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.casn-pager-nav { display: inline-flex; align-items: center; gap: 4px; }
+.casn-pager-nav > a, .casn-pager-nav > span { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--c-line); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 1.05rem; font-weight: 400; text-decoration: none; }
+.casn-pager-nav > a:hover { background: var(--c-hover); border-color: var(--text-muted); }
+.casn-pager-nav > span { color: var(--text-muted); opacity: 0.4; background: transparent; }
+.casn-goto { display: inline-flex; align-items: center; gap: 6px; margin: 0 6px; font-weight: 400; color: var(--text-muted); white-space: nowrap; }
+.casn-goto input { width: 64px; min-height: 32px; margin: 0; padding: 4px 6px; text-align: center; color: var(--text); }
+
+/* tabel */
+.casn-table-wrap { border: 1px solid var(--c-line); border-radius: 10px; background: var(--surface); }
+.casn-table { margin: 0; font-size: 0.85rem; }
+.casn-table td, .casn-table th { border: 0; border-bottom: 1px solid var(--c-line); padding: 10px 12px; }
+.casn-table thead th { background: var(--surface); border-bottom: 1px solid var(--text-muted); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.casn-table tbody tr:last-child td { border-bottom: 0; }
+.casn-table tbody tr:not(.casn-detail-row):hover td { background: var(--c-hover); }
+a.casn-sort:hover { background: var(--c-hover); color: var(--text); }
+th[aria-sort] .casn-arrow { color: var(--text); }
+.casn-dense td, .casn-dense th { padding-top: 4px; padding-bottom: 4px; }
+button.casn-exp:hover, button.casn-star:hover { background: var(--c-hover); color: var(--text); }
+button.casn-exp[aria-expanded="true"] { color: var(--text); }
+.casn-hasnote { color: var(--text-muted); }
+.casn-detail-body { background: var(--bg); }
+
+/* kelompok */
+.casn-group { border-radius: 10px; }
+.casn-group > details > summary:hover { background: var(--c-hover); }
+.casn-bar { height: 3px; }
+
+/* koreksi */
+.casn-pager-count { flex: 0 1 auto; text-align: left; font-size: 0.82rem; }
+.casn-rail { max-height: calc(100vh - max(68px, var(--rail-top, 68px)) - 16px); }
+@media (max-width: 1099px) { .casn-js .casn-rail { max-height: none; } }
+.casn-rail .hint, .casn-status .hint { color: var(--text-muted); }
+.casn-more > summary, .casn-adv > summary, .casn-profile > summary, .casn-saved > summary { color: var(--text); }
+.casn-group-sort a, .casn-g-more a, .casn-active a.casn-clear, .casn-reset, .casn-sort { color: var(--text-muted); text-underline-offset: 3px; }
+.casn-group-sort a[aria-current] { color: var(--text); }
+.casn-group-sort a:hover, .casn-g-more a:hover, .casn-reset:hover, .casn-active a.casn-clear:hover { color: var(--text); }
+.casn-bar { background: linear-gradient(to right, var(--text-muted) var(--w), var(--border) var(--w)); opacity: 0.8; }
+.casn-count { color: var(--text); font-weight: 600; }
+
+/* ---------- Iterasi 6: status senyap, ringkasan sebaris, rel bisa disembunyikan ---------- */
+.casn-status { gap: 6px 12px; justify-content: flex-start; margin: 0 0 14px; color: var(--text-muted); }
+.casn-status-text { color: var(--text-muted); }
+.casn-status-text strong { color: var(--text); font-weight: 600; }
+.casn-status .casn-sync { margin: 0; padding: 3px 10px; font-size: 0.78rem; border-radius: 999px; background: transparent; }
+.casn-rail-x { display: inline-block; margin: 0 0 0 auto; padding: 2px 9px; line-height: 1.2; font-size: 1rem; }
+.casn-reset + .casn-rail-x { margin-left: 6px; }
+.casn:not(.casn-js) .casn-rail-x { display: none; }
+@media (min-width: 1100px) { .casn-layout[data-rail="open"] #casn-rail-toggle { display: none; } }
+.casn-viewrow .casn-summary { margin: 0 auto 0 0; }
+.casn-pager { margin: 4px 0 8px; }
+
+/* ---------- Iterasi 6: baris ringkasan + kontrol rapat ---------- */
+.casn-toolbar { display: grid; gap: 8px; margin: 0 0 10px; }
+.casn-viewrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.casn-pillsel { display: inline-flex; align-items: center; gap: 4px; margin: 0; padding: 0 2px 0 12px; border: 1px solid var(--c-line); border-radius: 6px; background: var(--surface); font-size: 0.85rem; font-weight: 400; color: var(--text-muted); }
+.casn-pillsel select { width: auto; min-height: 32px; padding: 4px 8px; border: 0; background-color: transparent; font-size: 0.85rem; color: var(--text); }
+.casn-pillsel:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.casn-viewrow .casn-star-only { position: relative; display: inline-flex; align-items: center; margin: 0; padding: 0 12px; min-height: 34px; border: 1px solid var(--c-line); border-radius: 6px; background: var(--surface); font-size: 0.85rem; font-weight: 500; }
+.casn-viewrow .casn-star-only input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.casn-viewrow .casn-star-only:has(input:checked) { background: var(--c-hover); border-color: var(--text-muted); }
+.casn-viewrow .casn-star-only:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.casn-viewrow .casn-menu > summary { min-height: 34px; display: inline-flex; align-items: center; padding: 0 12px; font-size: 0.85rem; }
+.casn-viewrow .casn-menu:last-child .casn-cols-pop, .casn-viewrow .casn-menu .casn-cols-pop { right: 0; left: auto; }
+.casn-view-pop { min-width: 280px; padding: 12px; gap: 10px; }
+.casn-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.casn-field label, .casn-field-label { margin: 0; font-size: 0.85rem; font-weight: 500; color: var(--text-muted); }
+.casn-field select { width: auto; min-width: 150px; padding: 5px 8px; font-size: 0.85rem; }
+.casn-field button { margin: 0; padding: 5px 12px; font-size: 0.85rem; }
+.casn-menu-title { margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--c-line); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.casn-cols-list { display: grid; gap: 0; max-height: 280px; overflow-y: auto; }
+.casn-cols-list button { margin-top: 8px; justify-self: start; }
+@media (max-width: 720px) { .casn-viewrow .casn-summary { flex-basis: 100%; } }
+.casn-status { display: flex; flex-wrap: wrap; align-items: center; font-size: 0.82rem; }
+.casn-summary strong { font-size: 1.05rem; }
+.casn-field button { width: auto; min-width: 72px; }
+.casn-cols-list label { margin: 0; padding: 4px 6px; }
+.casn-cols-list input[type="checkbox"] { margin: 0; accent-color: var(--text-muted); }
+
+/* Panduan "Perbarui data" CASN (dipakai halaman Flask dan dialog di file HTML offline) */
+.casn-guide { max-width: 640px; }
+.casn-guide-lead { margin: 0 0 14px; }
+.casn-os { display: inline-flex; margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.casn-os button { width: auto; margin: 0; padding: 6px 16px; border: 0; border-radius: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.casn-os button + button { border-left: 1px solid var(--border); }
+.casn-os button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.casn-guide[data-os="win"] [data-for="mac"], .casn-guide[data-os="mac"] [data-for="win"] { display: none; }
+.casn-steps { margin: 0; padding: 0; list-style: none; counter-reset: casn-step; }
+.casn-steps > li { position: relative; margin: 0 0 16px; padding: 0 0 0 38px; counter-increment: casn-step; }
+.casn-steps > li::before { content: counter(casn-step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font-weight: 700; font-size: 0.85rem; display: grid; place-items: center; }
+.casn-steps h4 { margin: 2px 0 4px; font-size: 0.95rem; }
+.casn-steps p { margin: 0 0 6px; }
+.casn-steps .hint { font-size: 0.8rem; color: var(--text-muted); }
+.casn-steps details { margin-top: 8px; }
+.casn-steps summary { cursor: pointer; color: var(--accent-text); font-size: 0.85rem; }
+.casn-steps textarea { width: 100%; margin-top: 6px; font: 0.75rem/1.45 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+.casn-update-file { max-width: 640px; margin: 4px 0 0; padding: 14px; border: 1px dashed var(--border); border-radius: var(--radius); }
+.casn-update-file h4 { margin: 0 0 6px; font-size: 0.95rem; }
+.casn-update-file .hint { margin: 6px 0 0; font-size: 0.8rem; color: var(--text-muted); }
+dialog.casn-dialog { width: min(720px, 94vw); max-height: 90vh; padding: 20px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+dialog.casn-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.casn-dialog-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.casn-dialog-head h3 { margin: 0; font-size: 1.05rem; }
+.casn-dialog-head button { width: auto; }
+
+/* Jendela pilih nilai untuk filter dengan daftar panjang (Wilayah, Instansi, Jabatan, Program studi, ...) */
+.casn-check > .casn-check-btn { display: block; width: 100%; margin: 0; text-align: left; font: inherit; font-weight: 400; color: var(--text-muted); cursor: pointer; }
+.casn-check > .casn-check-btn::after { content: " ▾"; font-size: 0.75em; }
+.casn-check > .casn-check-btn:hover { opacity: 1; border-color: var(--accent-strong); }
+dialog.casn-picker { width: min(720px, calc(100vw - 24px)); }
+.casn-picker .casn-pop { margin: 0; }
+.casn-picker .casn-opts { max-height: 50vh; }
+.casn-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; }
+.casn-picked-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+button.casn-clear { width: auto; margin: 0; padding: 2px 8px; border: 0; background: transparent; color: var(--accent-text); font-size: 0.78rem; text-decoration: underline; }
+button.casn-kw { width: 100%; margin: 8px 0 0; text-align: left; }
+.casn-picker .casn-pop > .hint { margin: 6px 0 0; font-size: 0.8rem; }
