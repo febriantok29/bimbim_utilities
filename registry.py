@@ -100,6 +100,10 @@ CATEGORIES = [
                              "flutter_cache_cleanup_register", "flutter_cache_cleanup_register_status",
                              "flutter_cache_cleanup_summary"],
                   tabs=[("Build", "flutter_cleanup_page"), ("Package Cache", "flutter_cache_cleanup_page")]),
+            _tool("brew", "brew_page", ".BRW", "Homebrew Update",
+                  "Jalankan brew update, upgrade, autoremove, dan cleanup sekaligus (hanya di komputer ini).", "refresh",
+                  "brew homebrew update upgrade autoremove cleanup paket mac",
+                  endpoints=["brew_page", "brew_run", "brew_status"]),
         ],
     },
 ]

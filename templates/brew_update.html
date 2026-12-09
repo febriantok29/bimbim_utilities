@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Homebrew Update{% endblock %}
+{% block content %}
+{{ page_head('.BRW', 'Homebrew Update', 'refresh') }}
+<p>Menjalankan <code>brew update</code>, <code>brew upgrade -y</code>, <code>brew autoremove</code>, lalu <code>brew cleanup</code> berurutan; berhenti di langkah pertama yang gagal. Hanya bisa dipakai dari komputer ini.</p>
+<p class="hint">Upgrade bisa menaikkan versi ffmpeg, tesseract, ghostscript, atau poppler yang dipakai tool lain di sini. Paket cask yang butuh password sudo tidak bisa dijawab dari browser; kalau macet, jalankan perintahnya manual di terminal.</p>
+
+{% if brew %}
+<div class="result-actions">
+  <button type="button" id="brew-run">Jalankan update</button>
+</div>
+{% else %}
+<p class="result"><strong>Homebrew tidak ditemukan</strong> di komputer ini (dicari di PATH, <code>/opt/homebrew/bin</code>, dan <code>/usr/local/bin</code>).</p>
+{% endif %}
+
+<div id="brew-box" class="result" hidden>
+  <h2 id="brew-title"></h2>
+  <ol id="brew-steps" class="file-list"></ol>
+  <pre id="brew-log" class="thumb-name" style="max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word"></pre>
+</div>
+
+<script>
+const runBtn = document.querySelector('#brew-run');
+const box = document.querySelector('#brew-box');
+const title = document.querySelector('#brew-title');
+const stepList = document.querySelector('#brew-steps');
+const log = document.querySelector('#brew-log');
+const MARK = { menunggu: '○', jalan: '▶', ok: '✓', gagal: '✗' };
+let timer = null;
+let since = 0;
+
+function show(status) {
+  box.hidden = false;
+  stepList.replaceChildren(...status.steps.map((s) => {
+    const li = document.createElement('li');
+    li.textContent = MARK[s.state] + ' ' + s.title;
+    return li;
+  }));
+  title.textContent = !status.finished ? 'Sedang berjalan…' : status.ok ? 'Selesai, semua langkah berhasil' : 'Berhenti: ada langkah yang gagal';
+  if (status.lines.length) {
+    const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+    log.append(status.lines.join('\n') + '\n');
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  since = status.next;
+}
+
+let polling = false;
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    const res = await fetch('{{ url_for("brew_status") }}?since=' + since);
+    const status = await res.json();
+    if (!status) return;
+    show(status);
+    if (status.finished) {
+      clearInterval(timer);
+      timer = null;
+      if (runBtn) runBtn.disabled = false;
+    }
+  } catch (e) {
+    title.textContent = 'Tidak bisa membaca status, mencoba lagi…';
+  } finally {
+    polling = false;
+  }
+}
+
+function watch() {
+  if (!timer) timer = setInterval(poll, 1000);
+  poll();
+}
+
+if (runBtn) {
+  runBtn.onclick = async () => {
+    runBtn.disabled = true;
+    log.textContent = '';
+    since = 0;
+    const res = await fetch('{{ url_for("brew_run") }}', { method: 'POST' });
+    if (!res.ok) {
+      runBtn.disabled = res.status === 409;
+      box.hidden = false;
+      title.textContent = (await res.json()).error;
+      if (res.status === 409) watch();
+      return;
+    }
+    watch();
+  };
+  // Halaman dimuat ulang saat job masih jalan: lanjutkan menampilkan.
+  fetch('{{ url_for("brew_status") }}').then((r) => r.json()).then((status) => {
+    if (status && !status.finished) { runBtn.disabled = true; watch(); }
+  });
+}
+</script>
+{% endblock %}
