@@ -89,9 +89,27 @@
     syncMode();
     dlg.showModal();
   }
-  document.querySelectorAll('.rl-run').forEach((b) => {
-    b.onclick = () => openForm({ path: b.dataset.path, name: b.dataset.name, version: b.dataset.version, build: b.dataset.build, floor: b.dataset.floor });
+  // Delegated: the project buttons arrive after the page opens (lazy-loaded fragment).
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.rl-run');
+    if (b) openForm({ path: b.dataset.path, name: b.dataset.name, version: b.dataset.version, build: b.dataset.build, floor: b.dataset.floor });
   });
+  const refresh = $('#rl-refresh');
+  if (refresh) refresh.onclick = async () => {
+    const box = $('#rl-projects');
+    box.setAttribute('aria-busy', 'true');
+    refresh.disabled = true;
+    try {
+      const res = await fetch(`${cfg.urlProjects}${cfg.urlProjects.includes('?') ? '&' : '?'}refresh=1`, { headers: { Accept: 'text/html' } });
+      if (!res.ok) throw new Error(res.status);
+      box.innerHTML = await res.text();
+    } catch {
+      box.innerHTML = '<p>Gagal memuat daftar proyek. Coba lagi.</p>';
+    } finally {
+      box.setAttribute('aria-busy', 'false');
+      refresh.disabled = false;
+    }
+  };
   $('#rl-cancel1').onclick = () => dlg.close();
   $('#rl-back').onclick = () => { $('#rl-step1').hidden = false; $('#rl-step2').hidden = true; };
 

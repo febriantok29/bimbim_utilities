@@ -16,6 +16,7 @@
      data-url-start="{{ url_for('release_start') }}" data-url-status="{{ url_for('release_status') }}"
      data-url-cancel="{{ url_for('release_cancel') }}" data-url-folder="{{ url_for('release_folder') }}"
      data-url-credentials="{{ url_for('release_credentials') }}" data-url-credentials-delete="{{ url_for('release_credentials_delete') }}"
+     data-url-projects="{{ url_for('release_projects', platform=platform) }}"
      data-url-browse="{{ url_for('flutter_cleanup_browse') }}"></div>
 
 <section class="result" id="rl-root-card">
@@ -58,28 +59,13 @@
 
 {% if not root_missing %}
 <h2>Proyek</h2>
-{% if projects %}
-<table>
-  <thead><tr><th>Proyek</th><th>{{ 'Terakhir di-upload' if platform == 'ios' else 'Build terakhir' }}</th><th></th></tr></thead>
-  <tbody>
-    {% for p in projects %}
-    <tr>
-      <td>{{ p.name }}</td>
-      <td>{% if p.last_version %}{{ p.last_version }}{% if p.last_build %}+{{ p.last_build }}{% endif %}{% if p.last_time %} <span class="hint">({{ p.last_time }})</span>{% endif %}{% else %}–{% endif %}</td>
-      <td>
-        {% if p.has_script %}
-        <button type="button" class="rl-run" style="margin:0"
-                data-path="{{ p.path }}" data-name="{{ p.name }}" data-version="{{ p.last_version or '' }}"
-                data-build="{{ p.last_build or '' }}" data-floor="{{ p.floor or '' }}">Jalankan…</button>
-        {% else %}<span class="hint">{{ p.reason }} (nonaktif)</span>{% endif %}
-      </td>
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p class="hint">Tidak ada proyek Flutter dengan folder <code>{{ platforms[platform].dir }}/</code> di {{ root }}.</p>
-{% endif %}
+<div id="rl-projects" class="result" data-lazy-src="{{ url_for('release_projects', platform=platform) }}" aria-busy="true">
+  <p class="hint">Mencari proyek Flutter, bisa beberapa detik…</p>
+  <div style="display:grid;gap:10px;margin-top:12px">
+    <div class="shimmer-line"></div><div class="shimmer-line"></div><div class="shimmer-line"></div><div class="shimmer-line short"></div>
+  </div>
+</div>
+<p class="hint"><button type="button" id="rl-refresh" class="btn-secondary" style="margin:0">Muat ulang daftar</button></p>
 {% endif %}
 
 <dialog id="rl-dialog">

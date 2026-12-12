@@ -1,0 +1,22 @@
+{% if projects %}
+<table>
+  <thead><tr><th>Proyek</th><th>{{ 'Terakhir di-upload' if platform == 'ios' else 'Build terakhir' }}</th><th></th></tr></thead>
+  <tbody>
+    {% for p in projects %}
+    <tr>
+      <td>{{ p.name }}</td>
+      <td>{% if p.last_version %}{{ p.last_version }}{% if p.last_build %}+{{ p.last_build }}{% endif %}{% if p.last_time %} <span class="hint">({{ p.last_time }})</span>{% endif %}{% else %}–{% endif %}</td>
+      <td>
+        {% if p.has_script %}
+        <button type="button" class="rl-run" style="margin:0"
+                data-path="{{ p.path }}" data-name="{{ p.name }}" data-version="{{ p.last_version or '' }}"
+                data-build="{{ p.last_build or '' }}" data-floor="{{ p.floor or '' }}">Jalankan…</button>
+        {% else %}<span class="hint">{{ p.reason }} (nonaktif)</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="hint">Tidak ada proyek Flutter dengan folder <code>{{ platforms[platform].dir }}/</code> di {{ root }}.</p>
+{% endif %}

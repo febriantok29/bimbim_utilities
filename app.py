@@ -1355,7 +1355,7 @@ def flutter_cache_cleanup_register_status():
 # ---------------- Homebrew update and Build & Deploy (local only) ----------------
 LOCAL_ONLY_ENDPOINTS = (
     "brew_page", "brew_run", "brew_status",
-    "release_page", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
+    "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
 )
 
 
@@ -1401,18 +1401,30 @@ def brew_status():
 
 
 # ---------------- Build & Deploy Flutter ----------------
+def _release_platform() -> str:
+    platform = request.args.get("platform", "ios")
+    return platform if platform in app_release.PLATFORMS else "ios"
+
+
 @app.route("/release")
 def release_page():
-    platform = request.args.get("platform", "ios")
-    if platform not in app_release.PLATFORMS:
-        platform = "ios"
+    platform = _release_platform()
     root, root_missing = app_release.get_root()
     return render_template(
         "release.html", platform=platform, platforms=app_release.PLATFORMS, root=str(root), root_missing=root_missing,
-        projects=app_release.scan(root, platform) if not root_missing else [],
         creds=app_release.cred_status() if platform == "ios" else None, history=app_release.history(),
         status_labels=app_release.STATUS_LABELS,
     )
+
+
+@app.route("/release/projects")
+def release_projects():
+    # Loaded after the page opens: walking the projects folder takes seconds.
+    platform = _release_platform()
+    root, root_missing = app_release.get_root()
+    projects = [] if root_missing else app_release.scan(root, platform, refresh=request.args.get("refresh") == "1")
+    return render_template("_release_projects.html", platform=platform, platforms=app_release.PLATFORMS,
+                           root=str(root), projects=projects)
 
 
 @app.route("/release/credentials", methods=["POST"])

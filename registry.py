@@ -103,7 +103,7 @@ CATEGORIES = [
             _tool("release", "release_page", ".DEP", "Build & Deploy",
                   "Build dan upload iOS (App Store Connect) atau build Android lewat script tiap proyek Flutter, dengan progres dan riwayat.", "upload",
                   "build deploy ios android flutter ipa aab testflight app store connect upload release rilis",
-                  endpoints=["release_page", "release_credentials", "release_credentials_delete", "release_folder",
+                  endpoints=["release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder",
                              "release_start", "release_status", "release_cancel"]),
         ],
     },

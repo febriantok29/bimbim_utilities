@@ -25,6 +25,7 @@ SETTINGS_FILE = CACHE_DIR / "release-settings.json"
 HISTORY_FILE = CACHE_DIR / "release-history.json"
 HISTORY_MAX = 200
 MAX_LINES = 4000
+PROJECT_LIST_TTL = 120  # seconds; walking the projects folder is the slow part of a scan
 
 PLATFORMS = {
     "ios": {"label": "iOS", "dir": "ios", "script": "scripts/build_ios.sh",
@@ -73,6 +74,7 @@ def get_root() -> tuple[Path, bool]:
 
 def save_root(path: Path) -> None:
     _write_json(SETTINGS_FILE, {**_read_json(SETTINGS_FILE, {}), "root": str(path)})
+    _project_cache.clear()
 
 
 # ---------------- projects ----------------
@@ -88,10 +90,23 @@ def _first_line(path: Path) -> str | None:
         return None
 
 
-def scan(root: Path, platform: str) -> list[dict]:
+_project_cache: dict[str, tuple[float, list[Path]]] = {}
+
+
+def _projects(root: Path, refresh: bool = False) -> list[Path]:
+    """list_projects with a short in-memory cache; only the folder walk is cached, version files are re-read."""
+    hit = _project_cache.get(str(root))
+    if hit and not refresh and time.time() - hit[0] < PROJECT_LIST_TTL:
+        return hit[1]
+    found = list_projects(root)
+    _project_cache[str(root)] = (time.time(), found)
+    return found
+
+
+def scan(root: Path, platform: str, refresh: bool = False) -> list[dict]:
     cfg = PLATFORMS[platform]
     rows = []
-    for project in list_projects(root):
+    for project in _projects(root, refresh):
         if not (project / cfg["dir"]).is_dir():
             continue
         script = project / cfg["script"]
