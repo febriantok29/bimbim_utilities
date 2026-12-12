@@ -670,7 +670,13 @@ input, select, textarea, button {
   border-radius: 4px;
 }
 
-input[type="checkbox"] { width: auto; }
+input[type="checkbox"], input[type="radio"] { width: auto; }
+#rl-cause { white-space: pre-wrap; border-color: var(--danger, #c0392b); }
+#rl-dialog { max-width: min(560px, 92vw); }
+#rl-dialog label { display: block; margin-top: 10px; }
+#rl-dialog label:has(> input[type="radio"]), #rl-dialog label:has(> input[type="checkbox"]) { display: flex; gap: 8px; align-items: center; }
+#rl-box, #rl-box + h2, #rl-cred, #rl-root-card { margin-bottom: 16px; }
+#rl-root-card ~ h2 { margin-top: 24px; }
 
 textarea { min-height: 120px; font-family: var(--font-mono); font-size: 0.85rem; }
 
