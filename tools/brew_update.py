@@ -26,7 +26,7 @@ def find_brew() -> str | None:
 class BrewJob:
     def __init__(self, steps: list[tuple[str, list[str]]]) -> None:
         self.steps = steps
-        self.state = ["menunggu"] * len(steps)
+        self.state = ["pending"] * len(steps)
         self.lines: list[str] = []
         self.dropped = 0  # baris terbuang dari depan; menjaga indeks `since` tetap konsisten
         self.finished = False
@@ -49,7 +49,7 @@ class BrewJob:
         try:
             for i, (title, argv) in enumerate(self.steps):
                 with self._lock:
-                    self.state[i] = "jalan"
+                    self.state[i] = "running"
                 self._add(f"$ {' '.join(argv)}  ({title})")
                 try:
                     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -61,14 +61,14 @@ class BrewJob:
                     self._add(str(error))
                     code = 1
                 with self._lock:
-                    self.state[i] = "ok" if code == 0 else "gagal"
+                    self.state[i] = "done" if code == 0 else "failed"
                 if code != 0:
                     self._add(f"Berhenti: langkah gagal (kode {code}).")
                     break
         except Exception as error:  # noqa: BLE001 - apa pun yang terjadi, job harus berakhir agar tombol tidak terkunci
             self._add(f"Galat tak terduga: {error}")
             with self._lock:
-                self.state[i] = "gagal"
+                self.state[i] = "failed"
         finally:
             with self._lock:
                 self.finished = True
@@ -81,7 +81,7 @@ class BrewJob:
                 "lines": self.lines[start:],
                 "next": self.dropped + len(self.lines),
                 "finished": self.finished,
-                "ok": self.finished and all(s == "ok" for s in self.state),
+                "ok": self.finished and all(s == "done" for s in self.state),
             }
 
 

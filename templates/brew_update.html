@@ -26,7 +26,7 @@ const box = document.querySelector('#brew-box');
 const title = document.querySelector('#brew-title');
 const stepList = document.querySelector('#brew-steps');
 const log = document.querySelector('#brew-log');
-const MARK = { menunggu: '○', jalan: '▶', ok: '✓', gagal: '✗' };
+const MARK = { pending: '○', running: '▶', done: '✓', failed: '✗' };
 let timer = null;
 let since = 0;
 
