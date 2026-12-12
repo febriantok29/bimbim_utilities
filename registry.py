@@ -87,13 +87,9 @@ CATEGORIES = [
         ],
     },
     {
-        "key": "lain",
-        "title": "Utilitas Lain",
+        "key": "dev",
+        "title": "Developer",
         "tools": [
-            _tool("qr", "qr_page", ".QR", "QR Code Generator", "Bikin QR dari teks/URL, bisa banyak sekaligus.", "qr",
-                  "qr code barcode link url"),
-            _tool("drive", "drive_downloader_page", ".GDR", "Google Drive Bulk Downloader", "Paste sel berisi link Drive, download & zip semua sekaligus.", "drive",
-                  "google drive download unduh link zip"),
             _tool("flutter", "flutter_cleanup_page", ".CLN", "Flutter Cleanup", "Bersihkan build/.dart_tool/Pods proyek Flutter dan cache paket ~/.pub-cache.", "trash",
                   "flutter dart pub cache build bersih hapus pods",
                   endpoints=["flutter_cleanup_page", "flutter_cleanup_browse", "flutter_cache_cleanup_page",
@@ -104,6 +100,21 @@ CATEGORIES = [
                   "Jalankan brew update, upgrade, autoremove, dan cleanup sekaligus (hanya di komputer ini).", "refresh",
                   "brew homebrew update upgrade autoremove cleanup paket mac",
                   endpoints=["brew_page", "brew_run", "brew_status"]),
+            _tool("rilis", "rilis_page", ".DEP", "Build & Deploy",
+                  "Build dan upload iOS (App Store Connect) atau build Android lewat script tiap proyek Flutter, dengan progres dan riwayat.", "upload",
+                  "build deploy ios android flutter ipa aab testflight app store connect upload rilis release",
+                  endpoints=["rilis_page", "rilis_kredensial", "rilis_kredensial_hapus", "rilis_folder",
+                             "rilis_mulai", "rilis_status", "rilis_batal"]),
+        ],
+    },
+    {
+        "key": "lain",
+        "title": "Utilitas Lain",
+        "tools": [
+            _tool("qr", "qr_page", ".QR", "QR Code Generator", "Bikin QR dari teks/URL, bisa banyak sekaligus.", "qr",
+                  "qr code barcode link url"),
+            _tool("drive", "drive_downloader_page", ".GDR", "Google Drive Bulk Downloader", "Paste sel berisi link Drive, download & zip semua sekaligus.", "drive",
+                  "google drive download unduh link zip"),
         ],
     },
 ]
