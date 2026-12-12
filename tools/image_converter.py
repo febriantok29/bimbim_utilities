@@ -13,7 +13,7 @@ QUALITY_FORMATS = {"JPEG", "WEBP"}
 SIZE_LIMITABLE = {"JPEG", "WEBP", "PNG"}
 
 def _flatten(img: Image.Image, fmt: str) -> Image.Image:
-    """JPEG tidak punya alpha: tempel di atas putih (convert langsung membuat transparan jadi hitam)."""
+    """JPEG has no alpha: paste onto white (converting directly would turn transparency black)."""
     if fmt != "JPEG":
         return img
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
@@ -37,7 +37,7 @@ def _encode(img: Image.Image, fmt: str, quality: int | None, max_bytes: int | No
     if not max_bytes or fmt not in SIZE_LIMITABLE:
         return save(img, quality)
 
-    # shortcut: PNG lossless tidak punya kualitas, jadi hanya mengecil lewat resize; berhenti kalau sisi terpendek < 50px
+    # shortcut: PNG is lossless and has no quality, so it only shrinks via resize; stop when the shortest side < 50px
     start = quality or 95
     steps = list(range(start, 15, -5)) or [start] if fmt in QUALITY_FORMATS else [None]
     while True:
@@ -58,7 +58,7 @@ def convert_images(
     quality: int | None = None,
     max_side: int | None = None,
 ) -> None:
-    """target_format None/"keep" = pertahankan format tiap file (mode compress)."""
+    """target_format None/"keep" = keep each file's format (compress mode)."""
     output_dir.mkdir(parents=True, exist_ok=True)
     keep = not target_format or target_format.lower() == "keep"
     target_ext = None if keep else target_format.lower().lstrip(".")
@@ -81,7 +81,7 @@ def convert_images(
         output_path = output_dir / f"{file.stem}.{ext}"
         try:
             with Image.open(file) as img:
-                img = ImageOps.exif_transpose(img)  # foto HP: terapkan rotasi EXIF sebelum metadata dibuang
+                img = ImageOps.exif_transpose(img)  # phone photos: apply the EXIF rotation before the metadata is dropped
                 if max_side:
                     img.thumbnail((max_side, max_side), Image.LANCZOS)
                 output_path.write_bytes(_encode(_flatten(img, fmt), fmt, quality, max_kb * 1024 if max_kb else None))

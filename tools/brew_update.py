@@ -1,4 +1,4 @@
-"""Homebrew update berurutan di thread latar; log dibaca lewat polling (pola sama dengan RegistrationJob)."""
+"""Sequential Homebrew update in a background thread; the log is read by polling (same pattern as RegistrationJob)."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-# Setara `brew update && brew upgrade -y && brew autoremove && brew cleanup`: berhenti di langkah pertama yang gagal.
+# Equivalent to `brew update && brew upgrade -y && brew autoremove && brew cleanup`: stops at the first failing step.
 STEPS = [
     ("Perbarui daftar paket", ["update"]),
     ("Upgrade paket", ["upgrade", "-y"]),
@@ -28,7 +28,7 @@ class BrewJob:
         self.steps = steps
         self.state = ["pending"] * len(steps)
         self.lines: list[str] = []
-        self.dropped = 0  # baris terbuang dari depan; menjaga indeks `since` tetap konsisten
+        self.dropped = 0  # lines dropped from the front; keeps the `since` index consistent
         self.finished = False
         self._lock = threading.Lock()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -65,7 +65,7 @@ class BrewJob:
                 if code != 0:
                     self._add(f"Berhenti: langkah gagal (kode {code}).")
                     break
-        except Exception as error:  # noqa: BLE001 - apa pun yang terjadi, job harus berakhir agar tombol tidak terkunci
+        except Exception as error:  # noqa: BLE001 - whatever happens, the job must end so the button is not left locked
             self._add(f"Galat tak terduga: {error}")
             with self._lock:
                 self.state[i] = "failed"

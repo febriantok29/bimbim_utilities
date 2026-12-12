@@ -99,7 +99,7 @@ def human_size(n: int) -> str:
 
 
 def form_int(name: str, minimum: int, maximum: int | None, label: str) -> int | None:
-    """Field angka opsional dari form: kosong -> None, tidak valid -> ValueError berisi pesan untuk flash."""
+    """Optional numeric form field: empty -> None, invalid -> ValueError carrying a message for flash."""
     raw = request.form.get(name, "").strip()
     if not raw:
         return None
@@ -217,7 +217,7 @@ def csv_merger_page():
 # ---------------- Image converter ----------------
 @app.route("/image-converter", methods=["GET", "POST"])
 def image_converter_page():
-    # ?mode=compress hanya memilih preset tampilan; mesin dan endpoint-nya sama dengan convert
+    # ?mode=compress only selects a display preset; the engine and endpoint are the same as convert
     mode = "compress" if (request.form.get("mode") or request.args.get("mode")) == "compress" else "convert"
     if request.method == "GET":
         return render_template("image_converter.html", mode=mode)
@@ -333,7 +333,7 @@ def pdf_merge():
     tmpdir = tempfile.TemporaryDirectory()
     paths = []
     for i, f in enumerate(files, start=1):
-        p = Path(tmpdir.name) / f"{i:03d}_{Path(f.filename).name}"  # prefix menjaga urutan & mencegah nama kembar
+        p = Path(tmpdir.name) / f"{i:03d}_{Path(f.filename).name}"  # the prefix keeps the order and prevents duplicate names
         f.save(p)
         paths.append(p)
 
@@ -991,7 +991,7 @@ def text_to_spreadsheet_page():
 # ---------------- Webm to mp4 ----------------
 @app.route("/webm-to-mp4")
 def webm_to_mp4_page():
-    # Link lama tetap hidup; webm -> mp4 sudah bagian dari Video Converter
+    # The old link stays alive; webm -> mp4 is now part of Video Converter
     return redirect(url_for("video_converter_page"))
 
 
@@ -1323,7 +1323,7 @@ def flutter_cache_cleanup_page():
 
 @app.route("/flutter-cache-cleanup/summary")
 def flutter_cache_cleanup_summary():
-    # Dipisah dari halaman: `du` atas ~/.pub-cache bisa berdetik-detik, jadi dimuat setelah halaman terbuka
+    # Split from the page: `du` over ~/.pub-cache can take seconds, so it loads after the page opens
     return render_template("_cache_summary.html", summary=cache_summary_view())
 
 

@@ -1,4 +1,4 @@
-"""Satu-satunya daftar tool. Sidebar, beranda, hub PDF, dan pencarian semua membaca dari sini."""
+"""The single list of tools. The sidebar, home page, PDF hub and search all read from here."""
 from __future__ import annotations
 
 
@@ -125,12 +125,12 @@ def all_tools() -> list[dict]:
 
 
 def cross_listed(category_key: str) -> list[dict]:
-    """Tool dari kategori lain yang juga ditampilkan di kategori ini (field also_in)."""
+    """Tools from other categories that are also shown in this category (also_in field)."""
     return [t for t in all_tools() if category_key in t["also_in"]]
 
 
 def active_tool(endpoint: str | None, args) -> dict | None:
-    """Tool yang cocok dengan halaman saat ini; yang punya params (mis. ?mode=compress) dicek dulu."""
+    """The tool matching the current page; those with params (e.g. ?mode=compress) are checked first."""
     if not endpoint:
         return None
     for t in sorted(all_tools(), key=lambda t: -len(t["params"])):
