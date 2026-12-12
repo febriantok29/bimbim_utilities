@@ -4,7 +4,7 @@
 {% block title %}{{ 'Compress Image' if is_c else 'Image Converter' }}{% endblock %}
 {% block content %}
 {{ page_head('.KB' if is_c else '.IMG', 'Compress Image' if is_c else 'Image Converter', 'compress' if is_c else 'image') }}
-<form method="post" enctype="multipart/form-data" data-swap data-mode="{{ mode }}"
+<form method="post" data-skeleton="thumbs" enctype="multipart/form-data" data-swap data-mode="{{ mode }}"
       data-title-convert="Image Converter" data-title-compress="Compress Image"
       data-submit-convert="Convert" data-submit-compress="Compress"
       data-loading-text="Memproses gambar…">

@@ -4,7 +4,7 @@
 {% block content %}
 {{ page_head('.LBL', 'Label Amplop', 'label') }}
 <p>Satu label per baris — cocok buat label penerima/petugas yang ditempel di amplop. Teks otomatis ditulis vertikal, 1 label per halaman PDF.</p>
-<form method="post">
+<form method="post" data-skeleton="single">
   <label for="labels">Daftar label</label>
   <textarea id="labels" name="labels" placeholder="Khatib&#10;Muazin&#10;Bilal" required>{{ request.form.get('labels', 'Khatib\nMuazin\nBilal') }}</textarea>
 

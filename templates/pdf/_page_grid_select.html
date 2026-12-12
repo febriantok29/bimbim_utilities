@@ -1,5 +1,5 @@
 {% macro page_grid_select(picker, field_id, action_url, button_label) %}
-<form method="post" action="{{ action_url }}">
+<form method="post" data-skeleton="preview" action="{{ action_url }}">
   <input type="hidden" name="stage" value="confirm">
   <input type="hidden" name="pdf_data" value="{{ picker.pdf_b64 }}">
   <input type="hidden" name="pdf_name" value="{{ picker.pdf_name }}">

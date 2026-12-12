@@ -4,7 +4,7 @@
 {% block content %}
 {{ page_head('.VID', 'Video Converter', 'film') }}
 <p>Convert video antar format bebas (MP4, MOV, MKV, WEBM, AVI, FLV, WMV). Butuh <code>ffmpeg</code> terpasang di server. File besar bisa lama karena diproses sinkron.</p>
-<form method="post" enctype="multipart/form-data" data-loading-text="Mengonversi video, mohon tunggu…">
+<form method="post" data-skeleton="video" enctype="multipart/form-data" data-loading-text="Mengonversi video, mohon tunggu…">
   <label for="videos">File video (bisa pilih lebih dari 1, format sumber bebas)</label>
   <input type="file" id="videos" name="videos" accept="video/*" multiple required>
 

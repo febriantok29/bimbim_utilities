@@ -8,7 +8,7 @@
 {% if picker %}
   {{ page_grid_select(picker, 'pages', url_for('pdf_delete'), 'Hapus Halaman Terpilih') }}
 {% else %}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="preview" enctype="multipart/form-data">
   <label>File PDF</label>
   <input type="file" name="pdf" accept=".pdf" required>
   <label>Nomor halaman (opsional di sini — bisa juga klik-pilih setelah "Lihat Halaman")</label>

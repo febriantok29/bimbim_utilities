@@ -3,7 +3,7 @@
 {% block title %}Gabung PDF & Gambar{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Gabung PDF & Gambar', 'merge') }}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="thumbs" enctype="multipart/form-data">
   <label for="files">File PDF dan/atau gambar (minimal 2, urutan sesuai daftar)</label>
   <input type="file" id="files" name="files" accept=".pdf,image/*" multiple required>
 

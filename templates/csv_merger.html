@@ -4,7 +4,7 @@
 {% block content %}
 {{ page_head('.CSV', 'CSV Merger', 'csv') }}
 <p>Upload beberapa file CSV mutasi (format Blu by BCA Digital), hasilnya digabung, difilter, dan diurutkan berdasarkan tanggal.</p>
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="single" enctype="multipart/form-data">
   <label for="csv_files">File CSV (bisa pilih lebih dari 1)</label>
   <input type="file" id="csv_files" name="csv_files" accept=".csv" multiple required>
 
