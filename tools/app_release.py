@@ -23,6 +23,8 @@ from tools.flutter_cache_cleanup import list_projects
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
 SETTINGS_FILE = CACHE_DIR / "release-settings.json"
 HISTORY_FILE = CACHE_DIR / "release-history.json"
+LAST_FILE = CACHE_DIR / "release-last.json"  # result and masked log of the most recent job
+RUNNING_FILE = CACHE_DIR / "release-running.json"  # exists only while a job runs; a leftover one means the server died
 HISTORY_MAX = 200
 MAX_LINES = 4000
 PROJECT_LIST_TTL = 120  # seconds; walking the projects folder is the slow part of a scan
@@ -35,7 +37,7 @@ PLATFORMS = {
 }
 CLEAN_FLAGS = {"auto": [], "yes": ["--clean"], "no": ["--no-clean"]}
 # Status words shown to the user (the internal values are English).
-STATUS_LABELS = {"completed": "selesai", "failed": "gagal", "cancelled": "dibatalkan", "stopped": "dihentikan"}
+STATUS_LABELS = {"completed": "selesai", "failed": "gagal", "cancelled": "dibatalkan", "stopped": "dihentikan", "interrupted": "terputus"}
 
 KEYCHAIN_SERVICE = "bimbim-utilities.asc"  # overridden by tests so they never touch the real Keychain
 KEY_ID_RE = re.compile(r"[A-Za-z0-9]{10}")
@@ -57,6 +59,12 @@ def _read_json(path: Path, default):
 def _write_json(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _write_private(path: Path, data) -> None:
+    """Job files hold a project log: keep them readable by this user only."""
+    _write_json(path, data)
+    os.chmod(path, 0o600)
 
 
 def default_root() -> Path:
@@ -300,6 +308,12 @@ class ReleaseJob:
                                           stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
             if self._stopped:  # Cancel was pressed before the process existed: the earlier signal had no target
                 self._kill(signal.SIGTERM)
+            self._keep_awake()
+            try:
+                _write_private(RUNNING_FILE, {"meta": self.meta, "started": self.started, "server_pid": os.getpid(),
+                                              "script_pid": self._proc.pid})
+            except OSError:
+                pass
             try:
                 self._proc.stdin.write("".join(f"{a}\n" for a in self.answers))
                 self._proc.stdin.close()
@@ -314,6 +328,14 @@ class ReleaseJob:
             self._add(f"Galat tak terduga: {error}")
         finally:
             self._finish(code)
+
+    def _keep_awake(self) -> None:
+        # `caffeinate -w` blocks idle sleep until the script exits, then quits by itself. Closing the lid still sleeps the Mac.
+        try:
+            subprocess.Popen(["caffeinate", "-is", "-w", str(self._proc.pid)], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
 
     def _finish(self, code: int) -> None:
         if self._stopped == "cancel":
@@ -332,9 +354,12 @@ class ReleaseJob:
             _record({"time": datetime.now().isoformat(timespec="seconds"), "project": self.meta["project"],
                      "platform": self.meta["platform"], "mode": self.meta["mode"], "version": self.meta.get("version"),
                      "build": self.meta.get("build"), "status": status, "duration": int(self.ended - self.started)})
+            _write_private(LAST_FILE, {**self.snapshot(0), "finished": True, "dropped": self.dropped})
+            RUNNING_FILE.unlink(missing_ok=True)
         except OSError:
             pass
         finally:
+            _project_cache.clear()  # the build changed version files; the next scan should look again
             with self._lock:
                 self.finished = True
         if self.meta.get("notify", True):
@@ -390,7 +415,10 @@ def prepare(platform: str, root: Path, path: str, mode: str, clean: str, deep: b
         secrets = list(creds)
     flags = [*(["--publish"] if publish else []), *(["--deep"] if deep and platform == "ios" else []), *CLEAN_FLAGS[clean]]
     meta = {"project": project["name"], "platform": platform, "platform_label": cfg["label"], "mode": mode,
-            "version": version if needs_version else None, "build": build if needs_version else None}
+            "version": version if needs_version else None, "build": build if needs_version else None,
+            # what the form held (no secrets), so "Coba lagi" still works after a reload
+            "retry": {"path": path, "name": project["name"], "mode": mode, "clean": clean, "deep": deep,
+                      "allow_plist": allow_plist, "version": version, "build": build}}
     return ReleaseJob(["bash", str(Path(path) / cfg["script"]), *flags], path, env,
                       [version, build] if needs_version else [], secrets, meta,
                       stop_on_plist=publish and not allow_plist)
@@ -406,10 +434,55 @@ def start(job: ReleaseJob) -> bool:
         return True
 
 
+def _pid_alive(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def _recover_interrupted() -> None:
+    """A leftover running marker with no live job means the server stopped mid-build: record it as interrupted."""
+    with _job_lock:
+        if _current is not None and not _current.finished:
+            return
+        marker = _read_json(RUNNING_FILE, None)
+        if marker is None:
+            return
+        RUNNING_FILE.unlink(missing_ok=True)
+    meta = marker.get("meta") or {}
+    cause = "Server berhenti saat build berjalan, jadi hasilnya tidak diketahui."
+    if _pid_alive(marker.get("script_pid")):
+        cause += f" Script (PID {marker['script_pid']}) mungkin masih berjalan; hentikan manual bila perlu."
+    try:
+        _record({"time": datetime.now().isoformat(timespec="seconds"), "project": meta.get("project", "?"),
+                 "platform": meta.get("platform", "?"), "mode": meta.get("mode", "?"), "version": meta.get("version"),
+                 "build": meta.get("build"), "status": "interrupted", "duration": 0})
+        _write_private(LAST_FILE, {"meta": meta, "steps": [], "lines": [cause], "next": 1, "dropped": 0, "finished": True,
+                                   "status": "interrupted", "cause": cause, "elapsed": 0})
+    except OSError:
+        pass
+
+
+def is_running() -> bool:
+    _recover_interrupted()
+    with _job_lock:
+        return _current is not None and not _current.finished
+
+
 def status(since: int = 0) -> dict | None:
+    """The live job, else the saved result of the last one (finished), else None."""
+    _recover_interrupted()
     with _job_lock:
         job = _current
-    return job.snapshot(since) if job else None
+    if job:
+        return job.snapshot(since)
+    saved = _read_json(LAST_FILE, None)
+    if not saved:
+        return None
+    dropped = saved.get("dropped", 0)
+    return {**saved, "lines": saved.get("lines", [])[max(since - dropped, 0):]}
 
 
 def cancel() -> bool:

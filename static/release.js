@@ -153,14 +153,19 @@
 
   // ---------- progress ----------
   const box = $('#rl-box'), log = $('#rl-log'), details = $('#rl-details');
-  const STATUS_TITLE = { running: 'Sedang berjalan…', completed: 'Selesai', failed: 'Gagal', cancelled: 'Dibatalkan', stopped: 'Dihentikan otomatis' };
+  const STATUS_TITLE = { running: 'Sedang berjalan…', completed: 'Selesai', failed: 'Gagal', cancelled: 'Dibatalkan', stopped: 'Dihentikan otomatis', interrupted: 'Terputus' };
   let timer = null, since = 0, polling = false;
   const fmt = (s) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}d`;
 
+  // The server keeps what the form held (no secrets), so "Coba lagi" works even after a reload or a restart.
+  const fromRetry = (r) => ({ project: { path: r.path, name: r.name, version: '', build: '', floor: '' }, version: r.version, build: r.build,
+    raw: { mode: r.mode, clean: r.clean, deep: r.deep ? '1' : '', allow_plist: r.allow_plist ? '1' : '' } });
+
   function show(st) {
     box.hidden = false;
+    if (st.meta.retry) last = fromRetry(st.meta.retry);
     $('#rl-title').textContent = `${st.meta.project} · ${st.meta.platform_label}: ${STATUS_TITLE[st.status]}`;
-    $('#rl-meta').textContent = `${MODE_LABEL[st.meta.mode] || st.meta.mode}${st.meta.version ? ' · ' + st.meta.version + '+' + st.meta.build : ''} · ${fmt(st.elapsed)}`;
+    $('#rl-meta').textContent = `${MODE_LABEL[st.meta.mode] || st.meta.mode}${st.meta.version ? ' · ' + st.meta.version + '+' + st.meta.build : ''}${st.status === 'interrupted' ? '' : ' · ' + fmt(st.elapsed)}`;
     $('#rl-steps').replaceChildren(...st.steps.map((s) => Object.assign(document.createElement('li'), { textContent: `${MARK[s.state]} ${s.title}` })));
     const cause = $('#rl-cause');
     cause.hidden = !st.cause;
@@ -198,6 +203,10 @@
   $('#rl-retry').onclick = () => last && openForm(last.project, last);
   $('#rl-copy').onclick = () => navigator.clipboard.writeText(log.textContent);
 
-  // Page reopened while a job is still running: keep showing it.
-  fetch(cfg.urlStatus).then((r) => r.json()).then((st) => { if (st && !st.finished) startWatching(true); });
+  // Page (re)opened: show the running job, or the result of the last one if it ended while this page was closed.
+  fetch(cfg.urlStatus).then((r) => r.json()).then((st) => {
+    if (!st) return;
+    if (!st.finished) startWatching(true);
+    else { log.textContent = ''; since = 0; show(st); }
+  });
 })();
