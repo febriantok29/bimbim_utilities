@@ -2,19 +2,19 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-  // localStorage bisa melempar error (mode privat / dimatikan), jadi semua akses dibungkus.
+  // localStorage can throw (private mode / disabled), so every access is wrapped.
   const store = {
     get(key) {
       try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
     },
     set(key, value) {
-      try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* abaikan */ }
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ }
     },
   };
   const FAV = 'bimbim.fav';
   const RECENT = 'bimbim.recent';
 
-  // ---------- Overlay loading saat form dikirim ----------
+  // ---------- Loading overlay while a form is submitted ----------
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (form.tagName !== 'FORM' || e.defaultPrevented) return;
@@ -23,9 +23,9 @@
     $$('button[type="submit"], button:not([type])', form).forEach((b) => (b.disabled = true));
   });
 
-  // ---------- Drawer menu (HP) ----------
+  // ---------- Menu drawer (phone) ----------
   const menuBtn = $('.menu-btn');
-  // Di layar lebar tombol yang sama melipat/membuka sidebar (pilihan diingat); di HP membuka drawer.
+  // On wide screens the same button folds/opens the sidebar (the choice is remembered); on a phone it opens the drawer.
   const wide = window.matchMedia('(min-width: 900px)');
   const isOpen = () => (wide.matches ? document.body.dataset.side !== 'collapsed' : document.body.dataset.nav === 'open');
   const syncMenuBtn = () => {
@@ -40,7 +40,7 @@
     if (!wide.matches) return setNav(document.body.dataset.nav !== 'open');
     const collapse = document.body.dataset.side !== 'collapsed';
     if (collapse) document.body.dataset.side = 'collapsed'; else delete document.body.dataset.side;
-    try { localStorage.setItem('bimbim.side', collapse ? 'collapsed' : 'open'); } catch { /* abaikan */ }
+    try { localStorage.setItem('bimbim.side', collapse ? 'collapsed' : 'open'); } catch { /* ignore */ }
     syncMenuBtn();
   });
   wide.addEventListener('change', syncMenuBtn);
@@ -48,11 +48,11 @@
   $('[data-nav-close]').addEventListener('click', () => setNav(false));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setNav(false); });
 
-  // ---------- Terakhir dipakai ----------
+  // ---------- Recently used ----------
   const currentKey = document.body.dataset.toolKey;
   if (currentKey) store.set(RECENT, [currentKey, ...store.get(RECENT).filter((k) => k !== currentKey)].slice(0, 6));
 
-  // ---------- Favorit ----------
+  // ---------- Favorites ----------
   const syncFavs = () => {
     const favs = store.get(FAV);
     $$('[data-fav]').forEach((btn) => {
@@ -70,7 +70,7 @@
     renderQuick();
   });
 
-  // Baris "Favorit" / "Terakhir dipakai" di beranda: kartu disalin dari grid utama.
+  // The "Favorit" / "Terakhir dipakai" rows on the home page: cards are copied from the main grid.
   function renderQuick() {
     $$('[data-quick]').forEach((section) => {
       const keys = store.get(section.dataset.quick === 'fav' ? FAV : RECENT);
@@ -86,7 +86,7 @@
   }
   renderQuick();
 
-  // ---------- Palet pencarian (Ctrl/Cmd+K) ----------
+  // ---------- Search palette (Ctrl/Cmd+K) ----------
   const dialog = $('#palette');
   const input = $('#palette-q');
   const list = $('#palette-list');
@@ -164,8 +164,8 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
     else if (e.key === '/' && !typing) { e.preventDefault(); openPalette(); }
   });
-  // ---------- Dropzone: meningkatkan semua <input type="file"> ----------
-  // Tanpa JS input native tetap berfungsi. Tambahkan data-native untuk melewati peningkatan ini.
+  // ---------- Dropzone: upgrades every <input type="file"> ----------
+  // Without JS the native input still works. Add data-native to skip this upgrade.
   const fmtSize = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
   const ACCEPT_LABELS = { 'image/*': 'Gambar', 'video/*': 'Video', 'audio/*': 'Audio' };
   const acceptLabel = (accept) => accept.split(',').map((t) => t.trim()).filter(Boolean)
@@ -255,7 +255,7 @@
               const j = i + step;
               [files[i], files[j]] = [files[j], files[i]];
               commit();
-              // fokus tetap di tombol yang sama pada posisi barunya (atau lawannya kalau sudah di ujung)
+              // focus stays on the same button at its new position (or on its counterpart when it is at the end)
               const row = list.children[j];
               (row.querySelector(`.dz-move[data-dir="${dir}"]:not(:disabled)`) || row.querySelector('.dz-move:not(:disabled)'))?.focus();
             });
@@ -268,7 +268,7 @@
       zone.classList.toggle('has-files', files.length > 0);
     };
 
-    // preventDefault supaya <label> pembungkus tidak membuka dialog dua kali
+    // preventDefault so the wrapping <label> does not open the dialog twice
     zone.addEventListener('click', (e) => { if (e.target !== input) { e.preventDefault(); input.click(); } });
     zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
     input.addEventListener('change', () => { if (!syncing) add(input.files); });
@@ -279,10 +279,10 @@
 
   $$('input[type="file"]:not([data-native])').forEach(enhanceFileInput);
 
-  // File yang dijatuhkan di luar dropzone akan membuka file itu dan membuang form, jadi diblokir.
+  // A file dropped outside the dropzone would open that file and discard the form, so it is blocked.
   ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); }));
-  // ---------- Form dengan data-swap: mode (Convert|Compress), kirim lewat fetch, hasil diganti di tempat ----------
-  // Dikirim lewat fetch supaya File asli tetap ada di browser untuk slider sebelum/sesudah.
+  // ---------- Form with data-swap: mode (Convert|Compress), sent via fetch, result swapped in place ----------
+  // Sent via fetch so the original File stays in the browser for the before/after slider.
   let cmpUrls = [];
   const stemOf = (n) => n.replace(/\.[^.]+$/, '');
   const extOf = (n) => (n.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
@@ -374,7 +374,7 @@
       }
     });
   });
-  // ---------- Beranda: jatuhkan file, dapat saran tool (file tidak dibawa ke halaman tujuan) ----------
+  // ---------- Home: drop a file, get a tool suggestion (the file is not carried to the destination page) ----------
   const drop = $('[data-quick-drop]');
   if (drop) {
     const out = $('[data-quick-suggest]');
@@ -415,7 +415,7 @@
     ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('is-over')));
     drop.addEventListener('drop', (e) => { e.preventDefault(); suggest(e.dataTransfer.files); });
   }
-  // ---------- Bagian berat dimuat setelah halaman terbuka: <div data-lazy-src="/url"> diganti isi fragmen HTML ----------
+  // ---------- Heavy parts load after the page opens: <div data-lazy-src="/url"> is replaced by an HTML fragment ----------
   $$('[data-lazy-src]').forEach(async (box) => {
     try {
       const res = await fetch(box.dataset.lazySrc, { headers: { Accept: 'text/html' } });

@@ -87,7 +87,7 @@ if (runBtn) {
     }
     watch();
   };
-  // Halaman dimuat ulang saat job masih jalan: lanjutkan menampilkan.
+  // Page reloaded while the job is still running: keep showing it.
   fetch('{{ url_for("brew_status") }}').then((r) => r.json()).then((status) => {
     if (status && !status.finished) { runBtn.disabled = true; watch(); }
   });

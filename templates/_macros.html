@@ -24,7 +24,7 @@
 </div>
 {% endmacro %}
 
-{# Tab antar halaman yang satu entri menu (mis. Flutter Build / Package Cache). tabs = registry tool["tabs"] #}
+{# Tabs across pages that share one menu entry (e.g. Flutter Build / Package Cache). tabs = registry tool["tabs"] #}
 {% macro sibling_tabs(tabs, current) %}
 <nav class="tabs" aria-label="Bagian">
   {% for label, endpoint in tabs %}

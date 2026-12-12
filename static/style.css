@@ -511,7 +511,7 @@ main {
 .dz-hint { font-size: 0.78rem; color: var(--text-muted); }
 .dz-hint.is-error { color: var(--danger-text); }
 
-/* Input asli tetap ada (fokus + validasi required), hanya disembunyikan secara visual. */
+/* The real input stays (focus + required validation), it is only visually hidden. */
 .dz-input { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 
 .dz-files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -608,13 +608,13 @@ output { font-family: var(--font-mono); font-weight: 400; color: var(--text-mute
 .compare:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .cmp-sizes { display: block; margin-bottom: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
 
-/* Opsi khusus hasil gambar disembunyikan selama hasil akhir = PDF (tanpa JS) */
+/* Image-only options are hidden while the final result = PDF (no JS) */
 form:has(#output option[value="pdf"]:checked) [data-for-image] { display: none; }
 
 /* ---------- Tool page layout ---------- */
 .page > form { max-width: 720px; }
 
-/* Layar lebar: form di kiri (menempel), hasil di kanan, tanpa scroll turun. */
+/* Wide screens: form on the left (sticky), result on the right, no scrolling down. */
 @media (min-width: 1280px) {
   .page:has(> form):has(> .result) {
     display: grid;
@@ -627,7 +627,7 @@ form:has(#output option[value="pdf"]:checked) [data-for-image] { display: none; 
   .page:has(> form):has(> .result) > .result { grid-column: 2; grid-row: 3; margin-top: 0; }
 }
 
-/* ---------- Tabs (halaman bersaudara, mis. Flutter) ---------- */
+/* ---------- Tabs (sibling pages, e.g. Flutter) ---------- */
 .tabs {
   display: flex;
   flex-wrap: wrap;
