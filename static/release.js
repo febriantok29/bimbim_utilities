@@ -133,6 +133,7 @@
       ? 'Ini akan membuat IPA lalu mengunggahnya ke App Store Connect. Nomor build yang sudah terunggah tidak bisa dipakai ulang. Tutup Xcode dulu.'
       : cfg.platform === 'android' ? 'Script ini menjalankan git stash, git pull, lalu git stash pop di proyek sebelum build.'
       : 'Hanya menyiapkan proyek; tidak ada yang diunggah.';
+    $('#rl-warn').textContent += ' Mac tidak akan tidur sendiri selama build; menutup layar laptop tetap bisa menidurkannya.';
     $('#rl-go').textContent = f.mode === 'upload' ? 'Build & upload' : 'Mulai';
     $('#rl-step1').hidden = true; $('#rl-step2').hidden = false;
   };

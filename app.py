@@ -42,6 +42,7 @@ def inject_registry():
         "active_tool": tool,
         "active_category": registry.active_category(request.endpoint, tool),
         "tool_count": len(registry.all_tools()),
+        "release_running": app_release.is_running(),
         "cross_listed": registry.cross_listed,
         "palette_items": [
             {"key": t["key"], "title": t["title"], "desc": t["desc"], "keywords": t["keywords"],
@@ -1490,4 +1491,5 @@ def release_cancel():
 
 if __name__ == "__main__":
     import os
-    app.run(debug=True, port=int(os.environ.get("PORT", 5050)))
+    # No auto-reloader: it would restart the server (and kill a running build) whenever a .py file changes.
+    app.run(debug=True, use_reloader=False, port=int(os.environ.get("PORT", 5050)))

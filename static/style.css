@@ -161,6 +161,17 @@ kbd {
 
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .nav a[aria-current="page"] svg { color: var(--accent-text); }
+.run-dot {
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: run-dot-pulse 1.4s ease-in-out infinite;
+}
+@keyframes run-dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
 .nav a[aria-current="page"]::before {
   content: "";
   position: absolute;

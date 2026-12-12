@@ -30,7 +30,7 @@
         {% set ns = namespace(group=none) %}
         {% for t in c.tools %}
           {% if t.group and t.group != ns.group %}<h4 class="nav-subtitle">{{ t.group }}</h4>{% set ns.group = t.group %}{% endif %}
-          <a href="{{ tool_url(t) }}"{% if active_tool and active_tool.key == t.key %} aria-current="page"{% endif %}>{{ icon(t.icon, 16) }}<span>{{ t.title }}</span></a>
+          <a href="{{ tool_url(t) }}"{% if active_tool and active_tool.key == t.key %} aria-current="page"{% endif %}>{{ icon(t.icon, 16) }}<span>{{ t.title }}</span>{% if t.key == 'release' and release_running %}<span class="run-dot" role="img" aria-label="Build sedang berjalan" title="Build sedang berjalan" data-status-url="{{ url_for('release_status', since=999999999) }}"></span>{% endif %}</a>
         {% endfor %}
         {% set shared = cross_listed(c.key) %}
         {% if shared %}

@@ -415,6 +415,17 @@
     ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('is-over')));
     drop.addEventListener('drop', (e) => { e.preventDefault(); suggest(e.dataTransfer.files); });
   }
+  // ---------- A build runs in the background: the sidebar dot goes away once it has finished ----------
+  const runDot = $('.run-dot');
+  if (runDot) {
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(runDot.dataset.statusUrl);
+        const st = res.ok ? await res.json() : null;
+        if (!st || st.finished) { runDot.remove(); clearInterval(timer); }
+      } catch { /* server unreachable for a moment: keep the dot and try again */ }
+    }, 5000);
+  }
   // ---------- Heavy parts load after the page opens: <div data-lazy-src="/url"> is replaced by an HTML fragment ----------
   $$('[data-lazy-src]').forEach(async (box) => {
     try {
