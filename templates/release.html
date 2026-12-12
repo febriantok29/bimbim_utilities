@@ -2,19 +2,20 @@
 {% from "_macros.html" import page_head %}
 {% block title %}Build &amp; Deploy{% endblock %}
 {% block content %}
+{% set mode_labels = {"prepare": "Siapkan saja", "upload": "Build + upload", "aab": "App Bundle"} %}
 {{ page_head('.DEP', 'Build & Deploy', 'upload') }}
 <nav class="tabs" aria-label="Platform">
   {% for key, cfg in platforms.items() %}
-  <a href="{{ url_for('rilis_page', platform=key) }}"{% if key == platform %} class="active" aria-current="page"{% endif %}>{{ cfg.label }}</a>
+  <a href="{{ url_for('release_page', platform=key) }}"{% if key == platform %} class="active" aria-current="page"{% endif %}>{{ cfg.label }}</a>
   {% endfor %}
 </nav>
 <p>Menjalankan <code>{{ platforms[platform].script }}</code> milik tiap proyek, jadi semua aturannya (cek Info.plist, versi harus naik, flutter clean pintar) tetap dari script itu. Hanya bisa dipakai dari komputer ini.</p>
 
 <div id="rl"
      data-platform="{{ platform }}"
-     data-url-mulai="{{ url_for('rilis_mulai') }}" data-url-status="{{ url_for('rilis_status') }}"
-     data-url-batal="{{ url_for('rilis_batal') }}" data-url-folder="{{ url_for('rilis_folder') }}"
-     data-url-kredensial="{{ url_for('rilis_kredensial') }}" data-url-kredensial-hapus="{{ url_for('rilis_kredensial_hapus') }}"
+     data-url-start="{{ url_for('release_start') }}" data-url-status="{{ url_for('release_status') }}"
+     data-url-cancel="{{ url_for('release_cancel') }}" data-url-folder="{{ url_for('release_folder') }}"
+     data-url-credentials="{{ url_for('release_credentials') }}" data-url-credentials-delete="{{ url_for('release_credentials_delete') }}"
      data-url-browse="{{ url_for('flutter_cleanup_browse') }}"></div>
 
 <section class="result" id="rl-root-card">
@@ -88,7 +89,7 @@
       {% if platform == 'ios' %}
       <label>Mau apa?</label>
       <label><input type="radio" name="mode" value="upload" checked> Build + upload ke App Store Connect</label>
-      <label><input type="radio" name="mode" value="siapkan"> Siapkan saja (clean bila perlu + pub get)</label>
+      <label><input type="radio" name="mode" value="prepare"> Siapkan saja (clean bila perlu + pub get)</label>
       {% else %}
       <input type="hidden" name="mode" value="aab">
       <p>Build App Bundle (.aab). Unggah ke Play Console tetap manual.</p>
@@ -96,13 +97,13 @@
       <label for="rl-clean">flutter clean</label>
       <select id="rl-clean" name="clean">
         <option value="auto">Otomatis (script yang menentukan)</option>
-        <option value="ya">Selalu clean</option>
-        <option value="tidak">Lewati clean</option>
+        <option value="yes">Selalu clean</option>
+        <option value="no">Lewati clean</option>
       </select>
       {% if platform == 'ios' %}
       <label><input type="checkbox" name="deep" value="1"> Pembersihan dalam (hapus DerivedData dan cache SwiftPM)</label>
       {% endif %}
-      <div id="rl-versi">
+      <div id="rl-version-wrap">
         <label for="rl-version">Nama versi (x.y.z) <span class="hint" id="rl-version-hint"></span></label>
         <input type="text" id="rl-version" name="version" inputmode="numeric" placeholder="1.8.2" autocomplete="off">
         <label for="rl-build">Nomor build <span class="hint" id="rl-build-hint"></span></label>
@@ -162,12 +163,12 @@
   <tbody>
     {% for h in history %}
     <tr>
-      <td>{{ h.waktu.replace('T', ' ')[:16] }}</td>
-      <td>{{ h.proyek }} <span class="hint">{{ platforms[h.platform].label if h.platform in platforms else h.platform }}</span></td>
-      <td>{{ h.mode }}</td>
-      <td>{% if h.versi %}{{ h.versi }}+{{ h.build }}{% else %}–{% endif %}</td>
-      <td>{{ h.status }}</td>
-      <td>{{ h.durasi // 60 }}m {{ h.durasi % 60 }}d</td>
+      <td>{{ h.time.replace('T', ' ')[:16] }}</td>
+      <td>{{ h.project }} <span class="hint">{{ platforms[h.platform].label if h.platform in platforms else h.platform }}</span></td>
+      <td>{{ mode_labels.get(h.mode, h.mode) }}</td>
+      <td>{% if h.version %}{{ h.version }}+{{ h.build }}{% else %}–{% endif %}</td>
+      <td>{{ status_labels.get(h.status, h.status) }}</td>
+      <td>{{ h.duration // 60 }}m {{ h.duration % 60 }}d</td>
     </tr>
     {% endfor %}
   </tbody>
@@ -175,5 +176,5 @@
 {% else %}
 <p class="hint">Belum ada proses yang dijalankan dari menu ini.</p>
 {% endif %}
-<script src="{{ url_for('static', filename='rilis.js') }}"></script>
+<script src="{{ url_for('static', filename='release.js') }}"></script>
 {% endblock %}

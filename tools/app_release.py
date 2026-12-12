@@ -1,10 +1,10 @@
-"""Build & deploy proyek Flutter lewat scripts/build_ios.sh / build_android.sh milik tiap proyek.
+"""Build & deploy Flutter projects by running each project's own scripts/build_ios.sh / build_android.sh.
 
-Logika rilis (cek Info.plist, aturan versi Apple, flutter clean, altool) tetap ada di script itu; modul ini hanya
-mencari proyek, menyimpan Key ID dan Issuer ID App Store Connect di Keychain macOS, menjalankan script di thread
-latar, dan menyediakan log/tahapnya lewat polling (pola sama dengan brew_update.BrewJob).
+The release logic (Info.plist check, Apple version rule, flutter clean, altool) stays in those scripts. This module
+only finds the projects, keeps the App Store Connect Key ID and Issuer ID in the macOS Keychain, runs the script in a
+background thread and exposes its log and stages by polling (same pattern as brew_update.BrewJob).
 
-Nilai Key ID/Issuer ID tidak pernah dikembalikan ke browser, tidak masuk log (disamarkan) dan tidak masuk riwayat.
+The Key ID / Issuer ID values are never sent to the browser, are masked in the log and are not stored in the history.
 """
 from __future__ import annotations
 
@@ -21,20 +21,22 @@ from pathlib import Path
 from tools.flutter_cache_cleanup import list_projects
 
 CACHE_DIR = Path(__file__).resolve().parent.parent / "cache"
-SETTINGS_FILE = CACHE_DIR / "rilis-pengaturan.json"
-HISTORY_FILE = CACHE_DIR / "rilis-riwayat.json"
+SETTINGS_FILE = CACHE_DIR / "release-settings.json"
+HISTORY_FILE = CACHE_DIR / "release-history.json"
 HISTORY_MAX = 200
 MAX_LINES = 4000
 
 PLATFORMS = {
     "ios": {"label": "iOS", "dir": "ios", "script": "scripts/build_ios.sh",
-            "state": (".ios_version_name", ".ios_build_number"), "modes": ("siapkan", "upload")},
+            "state": (".ios_version_name", ".ios_build_number"), "modes": ("prepare", "upload")},
     "android": {"label": "Android", "dir": "android", "script": "scripts/build_android.sh",
                 "state": (".android_version_name", ".android_build_number"), "modes": ("aab",)},
 }
-CLEAN_FLAGS = {"auto": [], "ya": ["--clean"], "tidak": ["--no-clean"]}
+CLEAN_FLAGS = {"auto": [], "yes": ["--clean"], "no": ["--no-clean"]}
+# Status words shown to the user (the internal values are English).
+STATUS_LABELS = {"completed": "selesai", "failed": "gagal", "cancelled": "dibatalkan", "stopped": "dihentikan"}
 
-KEYCHAIN_SERVICE = "bimbim-utilities.asc"  # diganti tes supaya tidak menyentuh Keychain asli
+KEYCHAIN_SERVICE = "bimbim-utilities.asc"  # overridden by tests so they never touch the real Keychain
 KEY_ID_RE = re.compile(r"[A-Za-z0-9]{10}")
 ISSUER_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+")
@@ -43,7 +45,7 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 MASK = "••••"
 
 
-# ---------------- pengaturan ringan (bukan rahasia) ----------------
+# ---------------- light settings (not secret) ----------------
 def _read_json(path: Path, default):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -62,7 +64,7 @@ def default_root() -> Path:
 
 
 def get_root() -> tuple[Path, bool]:
-    """(folder dasar, folder tersimpan hilang?). Bila hilang (proyek dipindah), UI menanyakan lokasinya lagi."""
+    """(base folder, saved folder missing?). When missing (projects were moved), the UI asks for the location again."""
     saved = _read_json(SETTINGS_FILE, {}).get("root")
     if saved and Path(saved).is_dir():
         return Path(saved), False
@@ -73,9 +75,9 @@ def save_root(path: Path) -> None:
     _write_json(SETTINGS_FILE, {**_read_json(SETTINGS_FILE, {}), "root": str(path)})
 
 
-# ---------------- proyek ----------------
+# ---------------- projects ----------------
 def version_gt(a: str, b: str) -> bool:
-    """Seperti version_gt di lib.sh: bandingkan per bagian (1.7.10 lebih rendah dari 1.8.0)."""
+    """Like version_gt in lib.sh: compare part by part (1.7.10 is lower than 1.8.0)."""
     return [int(x) for x in a.split(".")] > [int(x) for x in b.split(".")]
 
 
@@ -132,20 +134,20 @@ def _kc_read(account: str) -> str | None:
 
 
 def cred_values() -> tuple[str, str] | None:
-    """Hanya dipakai saat job dimulai; nilainya masuk env proses anak dan tidak keluar dari server."""
+    """Only used when a job starts; the values go into the child process env and never leave the server."""
     key, issuer = _kc_read("key-id"), _kc_read("issuer-id")
     return (key, issuer) if key and issuer else None
 
 
 def cred_status() -> dict:
-    """Hanya boolean: nilai asli tidak pernah dikembalikan."""
+    """Booleans only: the real values are never returned."""
     key, issuer = _kc_read("key-id"), _kc_read("issuer-id")
     p8 = bool(key) and (Path.home() / ".appstoreconnect" / "private_keys" / f"AuthKey_{key}.p8").is_file()
     return {"key_id": bool(key), "issuer_id": bool(issuer), "p8": p8}
 
 
 def cred_save(key_id: str = "", issuer_id: str = "") -> None:
-    """Simpan atau ganti. Kolom kosong berarti 'pertahankan nilai lama', jadi satu nilai bisa diedit sendiri."""
+    """Save or replace. A blank field means 'keep the old value', so one value can be edited on its own."""
     key_id, issuer_id = key_id.strip(), issuer_id.strip()
     if key_id and not KEY_ID_RE.fullmatch(key_id):
         raise ValueError("Key ID harus 10 huruf/angka.")
@@ -154,7 +156,7 @@ def cred_save(key_id: str = "", issuer_id: str = "") -> None:
     new = [(acct, value) for acct, value in (("key-id", key_id), ("issuer-id", issuer_id)) if value]
     if not new:
         raise ValueError("Isi Key ID, Issuer ID, atau keduanya.")
-    # Perintah lewat stdin `security -i`, bukan argumen, supaya nilainya tidak terlihat di daftar proses.
+    # Commands go through the stdin of `security -i`, not argv, so the values do not show up in the process list.
     commands = "".join(f"add-generic-password -U -s {KEYCHAIN_SERVICE} -a {acct} -w {value}\n" for acct, value in new)
     try:
         out = subprocess.run(["security", "-i"], input=commands, capture_output=True, text=True, timeout=30)
@@ -173,7 +175,7 @@ def cred_clear() -> None:
                        capture_output=True, timeout=15)
 
 
-# ---------------- riwayat & notifikasi ----------------
+# ---------------- history & notifications ----------------
 def history(limit: int = 30) -> list[dict]:
     return _read_json(HISTORY_FILE, [])[:limit]
 
@@ -183,7 +185,7 @@ def _record(entry: dict) -> None:
 
 
 def _notify(title: str, text: str) -> None:
-    # Teks lewat argumen osascript (bukan disisipkan ke skrip) supaya nama proyek tidak bisa menyuntik apa pun.
+    # The text is passed as osascript arguments (not spliced into the script) so a project name cannot inject anything.
     try:
         subprocess.run(["osascript", "-e", "on run argv", "-e", "display notification (item 1 of argv) with title (item 2 of argv)",
                         "-e", "end run", text, title], capture_output=True, timeout=10)
@@ -196,12 +198,12 @@ class ReleaseJob:
     def __init__(self, argv, cwd, env, answers, secrets, meta, stop_on_plist):
         self.argv, self.cwd, self.env, self.answers = argv, cwd, env, answers
         self.secrets = [s for s in secrets if s]
-        self.meta = meta  # nama proyek, platform, mode, versi, build: untuk UI dan riwayat (tanpa rahasia)
+        self.meta = meta  # project name, platform, mode, version, build: for the UI and history (no secrets)
         self.stop_on_plist = stop_on_plist
         self.steps: list[dict] = []
         self.lines: list[str] = []
         self.dropped = 0
-        self.status = "jalan"
+        self.status = "running"
         self.cause = ""
         self.finished = False
         self.started = time.time()
@@ -230,7 +232,7 @@ class ReleaseJob:
 
     def _set_current(self, state: str) -> None:
         with self._lock:
-            if self.steps and self.steps[-1]["state"] == "jalan":
+            if self.steps and self.steps[-1]["state"] == "running":
                 self.steps[-1]["state"] = state
 
     def _handle(self, raw: str) -> None:
@@ -238,10 +240,10 @@ class ReleaseJob:
         self._add(line)
         if line.startswith("==> "):
             title = line[4:].strip()
-            self._set_current("ok")
+            self._set_current("done")
             if not title.startswith("Selesai"):
                 with self._lock:
-                    self.steps.append({"title": title, "state": "jalan"})
+                    self.steps.append({"title": title, "state": "running"})
             return
         if line.startswith("BERHENTI:"):
             self._cause_lines = [line[len("BERHENTI:"):].strip()]
@@ -268,20 +270,20 @@ class ReleaseJob:
 
     def _kill(self, sig: int) -> None:
         try:
-            os.killpg(self._proc.pid, sig)  # seluruh grup: flutter/xcodebuild/pod anak ikut berhenti
+            os.killpg(self._proc.pid, sig)  # the whole group: child flutter/xcodebuild/pod processes stop too
         except (ProcessLookupError, PermissionError, AttributeError):
             pass
 
     def cancel(self) -> None:
         if not self.finished:
-            self._signal("batal", "Dibatalkan oleh pengguna.")
+            self._signal("cancel", "Dibatalkan oleh pengguna.")
 
     def _run(self) -> None:
         code = 1
         try:
             self._proc = subprocess.Popen(self.argv, cwd=self.cwd, env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                           stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
-            if self._stopped:  # Batalkan ditekan sebelum proses sempat ada: sinyalnya tadi tidak punya sasaran
+            if self._stopped:  # Cancel was pressed before the process existed: the earlier signal had no target
                 self._kill(signal.SIGTERM)
             try:
                 self._proc.stdin.write("".join(f"{a}\n" for a in self.answers))
@@ -293,31 +295,31 @@ class ReleaseJob:
             code = self._proc.wait()
         except OSError as error:
             self._add(f"Tidak bisa menjalankan script: {error}")
-        except Exception as error:  # noqa: BLE001 - apa pun yang terjadi, job harus berakhir agar tombol tidak terkunci
+        except Exception as error:  # noqa: BLE001 - whatever happens, the job must end so the button is not left locked
             self._add(f"Galat tak terduga: {error}")
         finally:
             self._finish(code)
 
     def _finish(self, code: int) -> None:
-        if self._stopped == "batal":
-            status = "dibatalkan"
+        if self._stopped == "cancel":
+            status = "cancelled"
         elif self._stopped == "plist":
-            status = "dihentikan"
+            status = "stopped"
         else:
-            status = "selesai" if code == 0 else "gagal"
-        self._set_current("ok" if status == "selesai" else "gagal")
-        if status == "gagal" and not self.cause:
+            status = "completed" if code == 0 else "failed"
+        self._set_current("done" if status == "completed" else "failed")
+        if status == "failed" and not self.cause:
             self.cause = f"Script berhenti dengan kode {code}. Lihat log untuk sebabnya."
         with self._lock:
             self.status, self.ended, self.finished = status, time.time(), True
         label = f"{self.meta['project']} {self.meta['platform_label']}"
         try:
-            _record({"waktu": datetime.now().isoformat(timespec="seconds"), "proyek": self.meta["project"],
-                     "platform": self.meta["platform"], "mode": self.meta["mode"], "versi": self.meta.get("version"),
-                     "build": self.meta.get("build"), "status": status, "durasi": int(self.ended - self.started)})
+            _record({"time": datetime.now().isoformat(timespec="seconds"), "project": self.meta["project"],
+                     "platform": self.meta["platform"], "mode": self.meta["mode"], "version": self.meta.get("version"),
+                     "build": self.meta.get("build"), "status": status, "duration": int(self.ended - self.started)})
             if self.meta.get("notify", True):
                 ver = f" {self.meta['version']}+{self.meta['build']}" if self.meta.get("version") else ""
-                _notify(f"Build & Deploy: {status}", f"{label}{ver}")
+                _notify(f"Build & Deploy: {STATUS_LABELS[status]}", f"{label}{ver}")
         except OSError:
             pass
 
@@ -338,7 +340,7 @@ _current: ReleaseJob | None = None
 
 def prepare(platform: str, root: Path, path: str, mode: str, clean: str, deep: bool,
             version: str, build: str, allow_plist: bool) -> ReleaseJob:
-    """Validasi semua masukan dari browser dan susun job. ValueError berisi pesan yang aman ditampilkan."""
+    """Validate all browser input and build the job. A ValueError carries a message that is safe to show."""
     cfg = PLATFORMS.get(platform)
     if not cfg:
         raise ValueError("Platform tidak dikenal.")

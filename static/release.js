@@ -1,10 +1,10 @@
-// Halaman Build & Deploy: form + konfirmasi, progres bertahap, log yang bisa dibuka, kredensial, pilih folder.
+// Build & Deploy page: form + confirmation, staged progress, collapsible log, credentials, folder picker.
 (() => {
   const cfg = document.querySelector('#rl').dataset;
   const $ = (s) => document.querySelector(s);
-  const MARK = { menunggu: '○', jalan: '▶', ok: '✓', gagal: '✗' };
-  const MODE_LABEL = { upload: 'Build + upload ke App Store Connect', siapkan: 'Siapkan saja', aab: 'Build App Bundle (.aab)' };
-  const CLEAN_LABEL = { auto: 'otomatis', ya: 'selalu clean', tidak: 'lewati clean' };
+  const MARK = { pending: '○', running: '▶', done: '✓', failed: '✗' };
+  const MODE_LABEL = { upload: 'Build + upload ke App Store Connect', prepare: 'Siapkan saja', aab: 'Build App Bundle (.aab)' };
+  const CLEAN_LABEL = { auto: 'otomatis', yes: 'selalu clean', no: 'lewati clean' };
   const post = (url, data) => fetch(url, { method: 'POST', body: new URLSearchParams(data) });
   const bump = (v) => { const p = (v || '0.0.0').split('.').map(Number); p[2] = (p[2] || 0) + 1; return p.join('.'); };
 
@@ -32,36 +32,36 @@
   $('#rl-browse-select').onclick = () => { rootInput.value = bCur; bd.close(); };
   $('#rl-browse-cancel').onclick = () => bd.close();
 
-  // ---------- kredensial ----------
+  // ---------- credentials ----------
   const credForm = $('#rl-cred-form');
   if (credForm) {
     const msg = $('#rl-cred-msg');
     credForm.onsubmit = async (e) => {
       e.preventDefault();
-      const res = await post(cfg.urlKredensial, new FormData(credForm));
+      const res = await post(cfg.urlCredentials, new FormData(credForm));
       const data = await res.json();
       if (!res.ok) { msg.textContent = data.error; return; }
-      location.reload(); // nilai tidak pernah dikembalikan; halaman hanya menampilkan status baru
+      location.reload(); // the values are never returned; the page only shows the new status
     };
     const clear = $('#rl-cred-clear');
     if (clear) clear.onclick = async () => {
       if (!confirm('Hapus Key ID dan Issuer ID dari Keychain?')) return;
-      await post(cfg.urlKredensialHapus, {});
+      await post(cfg.urlCredentialsDelete, {});
       location.reload();
     };
   }
 
-  // ---------- form jalankan + konfirmasi ----------
+  // ---------- run form + confirmation ----------
   const dlg = $('#rl-dialog'), form = $('#rl-form'), err = $('#rl-error');
-  let current = null; // proyek yang dipilih
-  let last = null;    // isian terakhir, untuk "Coba lagi"
+  let current = null; // the selected project
+  let last = null;    // last form input, for "Coba lagi" (retry)
   const val = (name) => (form.elements[name] && form.elements[name].type === 'radio'
     ? (form.querySelector(`[name=${name}]:checked`) || {}).value : (form.elements[name] || {}).value) || '';
   const checked = (name) => !!(form.elements[name] && form.elements[name].checked);
 
   function syncMode() {
     const upload = val('mode') === 'upload';
-    $('#rl-versi').hidden = !(upload || cfg.platform === 'android');
+    $('#rl-version-wrap').hidden = !(upload || cfg.platform === 'android');
     const plist = $('#rl-plist-wrap');
     if (plist) plist.hidden = !upload;
   }
@@ -122,7 +122,7 @@
   $('#rl-go').onclick = async () => {
     const f = fields();
     const raw = Object.fromEntries(new FormData(form).entries());
-    const res = await post(cfg.urlMulai, f);
+    const res = await post(cfg.urlStart, f);
     if (!res.ok) {
       $('#rl-step1').hidden = false; $('#rl-step2').hidden = true;
       err.textContent = (await res.json()).error;
@@ -133,9 +133,9 @@
     startWatching(true);
   };
 
-  // ---------- progres ----------
+  // ---------- progress ----------
   const box = $('#rl-box'), log = $('#rl-log'), details = $('#rl-details');
-  const STATUS_TITLE = { jalan: 'Sedang berjalan…', selesai: 'Selesai', gagal: 'Gagal', dibatalkan: 'Dibatalkan', dihentikan: 'Dihentikan otomatis' };
+  const STATUS_TITLE = { running: 'Sedang berjalan…', completed: 'Selesai', failed: 'Gagal', cancelled: 'Dibatalkan', stopped: 'Dihentikan otomatis' };
   let timer = null, since = 0, polling = false;
   const fmt = (s) => `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}d`;
 
@@ -148,14 +148,14 @@
     cause.hidden = !st.cause;
     cause.textContent = st.cause;
     $('#rl-stop').hidden = st.finished;
-    $('#rl-retry').hidden = !(st.finished && st.status !== 'selesai' && last);
+    $('#rl-retry').hidden = !(st.finished && st.status !== 'completed' && last);
     if (st.lines.length) {
       const stick = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
       log.append(st.lines.join('\n') + '\n');
       if (stick) log.scrollTop = log.scrollHeight;
     }
     since = st.next;
-    if (st.finished && st.status !== 'selesai') details.open = true; // gagal: log langsung terbuka
+    if (st.finished && st.status !== 'completed') details.open = true; // not successful: open the log right away
   }
 
   async function poll() {
@@ -176,10 +176,10 @@
     poll();
   }
 
-  $('#rl-stop').onclick = () => post(cfg.urlBatal, {});
+  $('#rl-stop').onclick = () => post(cfg.urlCancel, {});
   $('#rl-retry').onclick = () => last && openForm(last.project, last);
   $('#rl-copy').onclick = () => navigator.clipboard.writeText(log.textContent);
 
-  // Halaman dibuka ulang saat proses masih jalan: lanjut menampilkan.
+  // Page reopened while a job is still running: keep showing it.
   fetch(cfg.urlStatus).then((r) => r.json()).then((st) => { if (st && !st.finished) startWatching(true); });
 })();

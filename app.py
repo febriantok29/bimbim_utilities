@@ -1352,17 +1352,17 @@ def flutter_cache_cleanup_register_status():
     return jsonify(flutter_cache_cleanup.registration_status())
 
 
-# ---------------- Homebrew update dan Build & Deploy (khusus lokal) ----------------
+# ---------------- Homebrew update and Build & Deploy (local only) ----------------
 LOCAL_ONLY_ENDPOINTS = (
     "brew_page", "brew_run", "brew_status",
-    "rilis_page", "rilis_kredensial", "rilis_kredensial_hapus", "rilis_folder", "rilis_mulai", "rilis_status", "rilis_batal",
+    "release_page", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
 )
 
 
 @app.before_request
 def _brew_local_only():
-    # Menjalankan perintah di mesin ini. remote_addr saja tidak cukup (halaman web lain di browser juga datang dari
-    # loopback), jadi Host harus localhost dan Origin, bila ada, harus sama dengan Host.
+    # These run commands on this machine. remote_addr alone is not enough (other web pages in the browser also come from
+    # loopback), so Host must be localhost and Origin, when present, must equal Host.
     if request.endpoint not in LOCAL_ONLY_ENDPOINTS:
         return None
     try:
@@ -1401,21 +1401,22 @@ def brew_status():
 
 
 # ---------------- Build & Deploy Flutter ----------------
-@app.route("/rilis")
-def rilis_page():
+@app.route("/release")
+def release_page():
     platform = request.args.get("platform", "ios")
     if platform not in app_release.PLATFORMS:
         platform = "ios"
     root, root_missing = app_release.get_root()
     return render_template(
-        "rilis.html", platform=platform, platforms=app_release.PLATFORMS, root=str(root), root_missing=root_missing,
+        "release.html", platform=platform, platforms=app_release.PLATFORMS, root=str(root), root_missing=root_missing,
         projects=app_release.scan(root, platform) if not root_missing else [],
         creds=app_release.cred_status() if platform == "ios" else None, history=app_release.history(),
+        status_labels=app_release.STATUS_LABELS,
     )
 
 
-@app.route("/rilis/kredensial", methods=["POST"])
-def rilis_kredensial():
+@app.route("/release/credentials", methods=["POST"])
+def release_credentials():
     from flask import jsonify
 
     try:
@@ -1425,16 +1426,16 @@ def rilis_kredensial():
     return jsonify({"ok": True, **app_release.cred_status()})
 
 
-@app.route("/rilis/kredensial/hapus", methods=["POST"])
-def rilis_kredensial_hapus():
+@app.route("/release/credentials/delete", methods=["POST"])
+def release_credentials_delete():
     from flask import jsonify
 
     app_release.cred_clear()
     return jsonify({"ok": True})
 
 
-@app.route("/rilis/folder", methods=["POST"])
-def rilis_folder():
+@app.route("/release/folder", methods=["POST"])
+def release_folder():
     from flask import jsonify
 
     root = parse_root_dir(request.form.get("path", ""))
@@ -1444,8 +1445,8 @@ def rilis_folder():
     return jsonify({"ok": True})
 
 
-@app.route("/rilis/mulai", methods=["POST"])
-def rilis_mulai():
+@app.route("/release/start", methods=["POST"])
+def release_start():
     from flask import jsonify
 
     f = request.form
@@ -1461,15 +1462,15 @@ def rilis_mulai():
     return jsonify({"started": True})
 
 
-@app.route("/rilis/status")
-def rilis_status():
+@app.route("/release/status")
+def release_status():
     from flask import jsonify
 
     return jsonify(app_release.status(request.args.get("since", 0, type=int)))
 
 
-@app.route("/rilis/batal", methods=["POST"])
-def rilis_batal():
+@app.route("/release/cancel", methods=["POST"])
+def release_cancel():
     from flask import jsonify
 
     return jsonify({"cancelled": app_release.cancel()})
