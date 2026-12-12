@@ -14,13 +14,74 @@
   const FAV = 'bimbim.fav';
   const RECENT = 'bimbim.recent';
 
-  // ---------- Loading overlay while a form is submitted ----------
-  document.addEventListener('submit', (e) => {
+  // ---------- A form is submitted: a skeleton fills the page while the result loads, then the page is swapped ----------
+  // Placeholder for the result, shaped by form[data-skeleton] (templates/_skeletons.html).
+  function showSkeleton(form) {
+    const tpl = document.getElementById(`sk-${form.dataset.skeleton || 'single'}`);
+    const box = document.createElement('section');
+    box.className = 'result sk-region';
+    box.setAttribute('role', 'status');
+    box.setAttribute('aria-busy', 'true');
+    const text = document.createElement('p');
+    text.className = 'hint';
+    text.textContent = form.dataset.loadingText || 'Memproses…';
+    box.append(text);
+    if (tpl) box.append(tpl.content.cloneNode(true));
+    $('.page').append(box);
+    box.scrollIntoView({ block: 'nearest' });
+    return box;
+  }
+  // form.action would return a control when a button is named "action" (pdf extract), so the attribute is read instead.
+  const busyButtons = (form) => $$('button[type="submit"], button:not([type])', form);
+
+  // Scripts that arrive through DOMParser never run, so they are re-created. The braces keep top-level const/let from
+  // clashing with the first run of the same script (function declarations still become global, as the inline handlers need).
+  function reviveScripts(root) {
+    $$('script:not([src]):not([type])', root).forEach((old) => {
+      const fresh = document.createElement('script');
+      fresh.textContent = `{\n${old.textContent}\n}`;
+      old.replaceWith(fresh);
+    });
+  }
+
+  // Everything that must be set up again on content that was just swapped in.
+  function enhancePage(root) {
+    $$('input[type="file"]:not([data-native])', root).forEach(enhanceFileInput);
+    loadLazy(root);
+  }
+
+  document.addEventListener('submit', async (e) => {
     const form = e.target;
-    if (form.tagName !== 'FORM' || e.defaultPrevented) return;
-    $('#loading-text').textContent = form.dataset.loadingText || 'Memproses…';
-    $('#loading-overlay').hidden = false;
-    $$('button[type="submit"], button:not([type])', form).forEach((b) => (b.disabled = true));
+    if (form.tagName !== 'FORM' || e.defaultPrevented || (form.getAttribute('method') || '').toLowerCase() !== 'post' || !$('.page')?.contains(form)) return;
+    e.preventDefault();
+    const body = new FormData(form, e.submitter);
+    const hidden = $$('.page > .result').filter((r) => !r.contains(form));
+    hidden.forEach((r) => (r.hidden = true));
+    busyButtons(form).forEach((b) => (b.disabled = true));
+    const sk = showSkeleton(form);
+    try {
+      const res = await fetch(form.getAttribute('action') || location.href, { method: 'POST', body });
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+      const next = $('.page', doc);
+      if (!next) throw new Error(res.status);
+      $('.flashes')?.remove();
+      const flashes = $('.flashes', doc);
+      const page = $('.page');
+      if (flashes) page.before(document.importNode(flashes, true));
+      document.title = doc.title;
+      if (res.redirected) history.replaceState(null, '', res.url);
+      page.replaceChildren(...[...next.childNodes].map((n) => document.importNode(n, true)));
+      reviveScripts(page);
+      enhancePage(page);
+      $('.result', page)?.scrollIntoView({ block: 'nearest' });
+    } catch (err) {
+      console.error(err);
+      // The request may have reached the server, so it is not sent again: tell the user instead.
+      hidden.forEach((r) => (r.hidden = false));
+      busyButtons(form).forEach((b) => (b.disabled = false));
+      sk.setAttribute('aria-busy', 'false');
+      sk.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Gagal memproses. Cek koneksi atau log server, lalu coba lagi.' }));
+    }
   });
 
   // ---------- Menu drawer (phone) ----------
@@ -277,7 +338,6 @@
     zone.addEventListener('drop', (e) => { e.preventDefault(); add(e.dataTransfer.files); });
   }
 
-  $$('input[type="file"]:not([data-native])').forEach(enhanceFileInput);
 
   // A file dropped outside the dropzone would open that file and discard the form, so it is blocked.
   ['dragover', 'drop'].forEach((t) => window.addEventListener(t, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); }));
@@ -349,18 +409,19 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const overlay = $('#loading-overlay');
-      $('#loading-text').textContent = form.dataset.loadingText || 'Memproses…';
-      overlay.hidden = false;
+      const body = new FormData(form, e.submitter);
+      $('.page > .result')?.remove();
+      busyButtons(form).forEach((b) => (b.disabled = true));
+      const sk = showSkeleton(form);
       try {
-        const res = await fetch(form.action || location.href, { method: 'POST', body: new FormData(form) });
+        const res = await fetch(form.getAttribute('action') || location.href, { method: 'POST', body });
         const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
         $('.flashes')?.remove();
         const flashes = $('.flashes', doc);
         const page = $('.page');
         if (flashes) page.before(document.importNode(flashes, true));
-        $('.page > .result')?.remove();
         const result = $('.page > .result', doc);
+        sk.remove();
         if (result) {
           const node = document.importNode(result, true);
           page.append(node);
@@ -368,9 +429,11 @@
           node.scrollIntoView({ block: 'nearest' });
         }
       } catch (err) {
-        form.submit();
+        console.error(err);
+        sk.setAttribute('aria-busy', 'false');
+        sk.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Gagal memproses. Cek koneksi atau log server, lalu coba lagi.' }));
       } finally {
-        overlay.hidden = true;
+        busyButtons(form).forEach((b) => (b.disabled = false));
       }
     });
   });
@@ -427,15 +490,18 @@
     }, 5000);
   }
   // ---------- Heavy parts load after the page opens: <div data-lazy-src="/url"> is replaced by an HTML fragment ----------
-  $$('[data-lazy-src]').forEach(async (box) => {
-    try {
-      const res = await fetch(box.dataset.lazySrc, { headers: { Accept: 'text/html' } });
-      if (!res.ok) throw new Error(res.status);
-      box.innerHTML = await res.text();
-    } catch {
-      box.innerHTML = '<p>Gagal memuat bagian ini. Muat ulang halaman untuk mencoba lagi.</p>';
-    } finally {
-      box.setAttribute('aria-busy', 'false');
-    }
-  });
+  function loadLazy(root) {
+    $$('[data-lazy-src][aria-busy="true"]', root).forEach(async (box) => {
+      try {
+        const res = await fetch(box.dataset.lazySrc, { headers: { Accept: 'text/html' } });
+        if (!res.ok) throw new Error(res.status);
+        box.innerHTML = await res.text();
+      } catch {
+        box.innerHTML = '<p>Gagal memuat bagian ini. Muat ulang halaman untuk mencoba lagi.</p>';
+      } finally {
+        box.setAttribute('aria-busy', 'false');
+      }
+    });
+  }
+  enhancePage(document);
 })();

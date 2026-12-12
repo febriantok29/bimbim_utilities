@@ -74,14 +74,7 @@
     </footer>
   </div>
 </div>
-<div id="loading-overlay" class="loading-overlay" hidden>
-  <div class="loading-box">
-    <div class="spinner"></div>
-    <p id="loading-text">Memproses…</p>
-    <div class="shimmer-line"></div>
-    <div class="shimmer-line short"></div>
-  </div>
-</div>
+{% include '_skeletons.html' %}
 <dialog id="palette" class="palette" aria-label="Cari tool">
   <div class="palette-input">
     {{ icon('search', 18) }}
