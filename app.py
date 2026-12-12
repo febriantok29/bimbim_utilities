@@ -14,6 +14,7 @@ from flask import Flask, Response, flash, redirect, render_template, request, ur
 
 import registry
 from tools import (
+    app_release,
     brew_update,
     csv_merger,
     drive_downloader,
@@ -1351,12 +1352,18 @@ def flutter_cache_cleanup_register_status():
     return jsonify(flutter_cache_cleanup.registration_status())
 
 
-# ---------------- Homebrew update (khusus lokal) ----------------
+# ---------------- Homebrew update dan Build & Deploy (khusus lokal) ----------------
+LOCAL_ONLY_ENDPOINTS = (
+    "brew_page", "brew_run", "brew_status",
+    "rilis_page", "rilis_kredensial", "rilis_kredensial_hapus", "rilis_folder", "rilis_mulai", "rilis_status", "rilis_batal",
+)
+
+
 @app.before_request
 def _brew_local_only():
     # Menjalankan perintah di mesin ini. remote_addr saja tidak cukup (halaman web lain di browser juga datang dari
     # loopback), jadi Host harus localhost dan Origin, bila ada, harus sama dengan Host.
-    if request.endpoint not in ("brew_page", "brew_run", "brew_status"):
+    if request.endpoint not in LOCAL_ONLY_ENDPOINTS:
         return None
     try:
         ip = ipaddress.ip_address(request.remote_addr or "")
@@ -1391,6 +1398,81 @@ def brew_status():
     from flask import jsonify
 
     return jsonify(brew_update.status(request.args.get("since", 0, type=int)))
+
+
+# ---------------- Build & Deploy Flutter ----------------
+@app.route("/rilis")
+def rilis_page():
+    platform = request.args.get("platform", "ios")
+    if platform not in app_release.PLATFORMS:
+        platform = "ios"
+    root, root_missing = app_release.get_root()
+    return render_template(
+        "rilis.html", platform=platform, platforms=app_release.PLATFORMS, root=str(root), root_missing=root_missing,
+        projects=app_release.scan(root, platform) if not root_missing else [],
+        creds=app_release.cred_status() if platform == "ios" else None, history=app_release.history(),
+    )
+
+
+@app.route("/rilis/kredensial", methods=["POST"])
+def rilis_kredensial():
+    from flask import jsonify
+
+    try:
+        app_release.cred_save(request.form.get("key_id", ""), request.form.get("issuer_id", ""))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({"ok": True, **app_release.cred_status()})
+
+
+@app.route("/rilis/kredensial/hapus", methods=["POST"])
+def rilis_kredensial_hapus():
+    from flask import jsonify
+
+    app_release.cred_clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/rilis/folder", methods=["POST"])
+def rilis_folder():
+    from flask import jsonify
+
+    root = parse_root_dir(request.form.get("path", ""))
+    if root is None:
+        return jsonify({"error": "Folder tidak ditemukan."}), 400
+    app_release.save_root(root)
+    return jsonify({"ok": True})
+
+
+@app.route("/rilis/mulai", methods=["POST"])
+def rilis_mulai():
+    from flask import jsonify
+
+    f = request.form
+    try:
+        job = app_release.prepare(
+            f.get("platform", ""), app_release.get_root()[0], f.get("path", ""), f.get("mode", ""), f.get("clean", "auto"),
+            f.get("deep") == "1", f.get("version", "").strip(), f.get("build", "").strip(), f.get("allow_plist") == "1",
+        )
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    if not app_release.start(job):
+        return jsonify({"error": "Masih ada proses yang berjalan."}), 409
+    return jsonify({"started": True})
+
+
+@app.route("/rilis/status")
+def rilis_status():
+    from flask import jsonify
+
+    return jsonify(app_release.status(request.args.get("since", 0, type=int)))
+
+
+@app.route("/rilis/batal", methods=["POST"])
+def rilis_batal():
+    from flask import jsonify
+
+    return jsonify({"cancelled": app_release.cancel()})
 
 
 if __name__ == "__main__":
