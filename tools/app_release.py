@@ -311,17 +311,20 @@ class ReleaseJob:
         if status == "failed" and not self.cause:
             self.cause = f"Script berhenti dengan kode {code}. Lihat log untuk sebabnya."
         with self._lock:
-            self.status, self.ended, self.finished = status, time.time(), True
-        label = f"{self.meta['project']} {self.meta['platform_label']}"
+            self.status, self.ended = status, time.time()
         try:
+            # Written before `finished` flips, so a page reload right after the job ends already lists it.
             _record({"time": datetime.now().isoformat(timespec="seconds"), "project": self.meta["project"],
                      "platform": self.meta["platform"], "mode": self.meta["mode"], "version": self.meta.get("version"),
                      "build": self.meta.get("build"), "status": status, "duration": int(self.ended - self.started)})
-            if self.meta.get("notify", True):
-                ver = f" {self.meta['version']}+{self.meta['build']}" if self.meta.get("version") else ""
-                _notify(f"Build & Deploy: {STATUS_LABELS[status]}", f"{label}{ver}")
         except OSError:
             pass
+        finally:
+            with self._lock:
+                self.finished = True
+        if self.meta.get("notify", True):
+            ver = f" {self.meta['version']}+{self.meta['build']}" if self.meta.get("version") else ""
+            _notify(f"Build & Deploy: {STATUS_LABELS[status]}", f"{self.meta['project']} {self.meta['platform_label']}{ver}")
 
     def snapshot(self, since: int = 0) -> dict:
         with self._lock:
