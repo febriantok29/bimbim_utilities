@@ -3,7 +3,7 @@
 {% block title %}PDF Info{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Info PDF', 'info') }}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="sheet" enctype="multipart/form-data">
   <label>File PDF</label>
   <input type="file" name="pdf" accept=".pdf" required>
   <button type="submit">Lihat Info</button>

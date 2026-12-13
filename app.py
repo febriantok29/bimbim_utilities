@@ -14,6 +14,7 @@ from flask import Flask, Response, flash, redirect, render_template, request, ur
 
 import registry
 from tools import (
+    app_release,
     brew_update,
     csv_merger,
     drive_downloader,
@@ -41,6 +42,7 @@ def inject_registry():
         "active_tool": tool,
         "active_category": registry.active_category(request.endpoint, tool),
         "tool_count": len(registry.all_tools()),
+        "release_running": app_release.is_running(),
         "cross_listed": registry.cross_listed,
         "palette_items": [
             {"key": t["key"], "title": t["title"], "desc": t["desc"], "keywords": t["keywords"],
@@ -98,7 +100,7 @@ def human_size(n: int) -> str:
 
 
 def form_int(name: str, minimum: int, maximum: int | None, label: str) -> int | None:
-    """Field angka opsional dari form: kosong -> None, tidak valid -> ValueError berisi pesan untuk flash."""
+    """Optional numeric form field: empty -> None, invalid -> ValueError carrying a message for flash."""
     raw = request.form.get(name, "").strip()
     if not raw:
         return None
@@ -216,7 +218,7 @@ def csv_merger_page():
 # ---------------- Image converter ----------------
 @app.route("/image-converter", methods=["GET", "POST"])
 def image_converter_page():
-    # ?mode=compress hanya memilih preset tampilan; mesin dan endpoint-nya sama dengan convert
+    # ?mode=compress only selects a display preset; the engine and endpoint are the same as convert
     mode = "compress" if (request.form.get("mode") or request.args.get("mode")) == "compress" else "convert"
     if request.method == "GET":
         return render_template("image_converter.html", mode=mode)
@@ -332,7 +334,7 @@ def pdf_merge():
     tmpdir = tempfile.TemporaryDirectory()
     paths = []
     for i, f in enumerate(files, start=1):
-        p = Path(tmpdir.name) / f"{i:03d}_{Path(f.filename).name}"  # prefix menjaga urutan & mencegah nama kembar
+        p = Path(tmpdir.name) / f"{i:03d}_{Path(f.filename).name}"  # the prefix keeps the order and prevents duplicate names
         f.save(p)
         paths.append(p)
 
@@ -990,7 +992,7 @@ def text_to_spreadsheet_page():
 # ---------------- Webm to mp4 ----------------
 @app.route("/webm-to-mp4")
 def webm_to_mp4_page():
-    # Link lama tetap hidup; webm -> mp4 sudah bagian dari Video Converter
+    # The old link stays alive; webm -> mp4 is now part of Video Converter
     return redirect(url_for("video_converter_page"))
 
 
@@ -1322,7 +1324,7 @@ def flutter_cache_cleanup_page():
 
 @app.route("/flutter-cache-cleanup/summary")
 def flutter_cache_cleanup_summary():
-    # Dipisah dari halaman: `du` atas ~/.pub-cache bisa berdetik-detik, jadi dimuat setelah halaman terbuka
+    # Split from the page: `du` over ~/.pub-cache can take seconds, so it loads after the page opens
     return render_template("_cache_summary.html", summary=cache_summary_view())
 
 
@@ -1351,12 +1353,18 @@ def flutter_cache_cleanup_register_status():
     return jsonify(flutter_cache_cleanup.registration_status())
 
 
-# ---------------- Homebrew update (khusus lokal) ----------------
+# ---------------- Homebrew update and Build & Deploy (local only) ----------------
+LOCAL_ONLY_ENDPOINTS = (
+    "brew_page", "brew_run", "brew_status",
+    "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
+)
+
+
 @app.before_request
 def _brew_local_only():
-    # Menjalankan perintah di mesin ini. remote_addr saja tidak cukup (halaman web lain di browser juga datang dari
-    # loopback), jadi Host harus localhost dan Origin, bila ada, harus sama dengan Host.
-    if request.endpoint not in ("brew_page", "brew_run", "brew_status"):
+    # These run commands on this machine. remote_addr alone is not enough (other web pages in the browser also come from
+    # loopback), so Host must be localhost and Origin, when present, must equal Host.
+    if request.endpoint not in LOCAL_ONLY_ENDPOINTS:
         return None
     try:
         ip = ipaddress.ip_address(request.remote_addr or "")
@@ -1393,6 +1401,95 @@ def brew_status():
     return jsonify(brew_update.status(request.args.get("since", 0, type=int)))
 
 
+# ---------------- Build & Deploy Flutter ----------------
+def _release_platform() -> str:
+    platform = request.args.get("platform", "ios")
+    return platform if platform in app_release.PLATFORMS else "ios"
+
+
+@app.route("/release")
+def release_page():
+    platform = _release_platform()
+    root, root_missing = app_release.get_root()
+    return render_template(
+        "release.html", platform=platform, platforms=app_release.PLATFORMS, root=str(root), root_missing=root_missing,
+        creds=app_release.cred_status() if platform == "ios" else None, history=app_release.history(),
+        status_labels=app_release.STATUS_LABELS,
+    )
+
+
+@app.route("/release/projects")
+def release_projects():
+    # Loaded after the page opens: walking the projects folder takes seconds.
+    platform = _release_platform()
+    root, root_missing = app_release.get_root()
+    projects = [] if root_missing else app_release.scan(root, platform, refresh=request.args.get("refresh") == "1")
+    return render_template("_release_projects.html", platform=platform, platforms=app_release.PLATFORMS,
+                           root=str(root), projects=projects)
+
+
+@app.route("/release/credentials", methods=["POST"])
+def release_credentials():
+    from flask import jsonify
+
+    try:
+        app_release.cred_save(request.form.get("key_id", ""), request.form.get("issuer_id", ""))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({"ok": True, **app_release.cred_status()})
+
+
+@app.route("/release/credentials/delete", methods=["POST"])
+def release_credentials_delete():
+    from flask import jsonify
+
+    app_release.cred_clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/release/folder", methods=["POST"])
+def release_folder():
+    from flask import jsonify
+
+    root = parse_root_dir(request.form.get("path", ""))
+    if root is None:
+        return jsonify({"error": "Folder tidak ditemukan."}), 400
+    app_release.save_root(root)
+    return jsonify({"ok": True})
+
+
+@app.route("/release/start", methods=["POST"])
+def release_start():
+    from flask import jsonify
+
+    f = request.form
+    try:
+        job = app_release.prepare(
+            f.get("platform", ""), app_release.get_root()[0], f.get("path", ""), f.get("mode", ""), f.get("clean", "auto"),
+            f.get("deep") == "1", f.get("version", "").strip(), f.get("build", "").strip(), f.get("allow_plist") == "1",
+        )
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    if not app_release.start(job):
+        return jsonify({"error": "Masih ada proses yang berjalan."}), 409
+    return jsonify({"started": True})
+
+
+@app.route("/release/status")
+def release_status():
+    from flask import jsonify
+
+    return jsonify(app_release.status(request.args.get("since", 0, type=int)))
+
+
+@app.route("/release/cancel", methods=["POST"])
+def release_cancel():
+    from flask import jsonify
+
+    return jsonify({"cancelled": app_release.cancel()})
+
+
 if __name__ == "__main__":
     import os
-    app.run(debug=True, port=int(os.environ.get("PORT", 5050)))
+    # No auto-reloader: it would restart the server (and kill a running build) whenever a .py file changes.
+    app.run(debug=True, use_reloader=False, port=int(os.environ.get("PORT", 5050)))

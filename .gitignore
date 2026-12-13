@@ -55,3 +55,6 @@ dmypy.json
 
 # graphify
 graphify-out/
+
+# Cache lokal (pengaturan dan riwayat Build & Deploy)
+cache/

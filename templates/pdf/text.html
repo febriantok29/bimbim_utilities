@@ -3,7 +3,7 @@
 {% block title %}PDF Extract Text{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Ambil Teks', 'text') }}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="single" enctype="multipart/form-data">
   <label>File PDF sumber teks</label>
   <input type="file" name="pdf" accept=".pdf" required>
 

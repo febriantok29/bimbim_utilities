@@ -161,6 +161,17 @@ kbd {
 
 .nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .nav a[aria-current="page"] svg { color: var(--accent-text); }
+.run-dot {
+  margin-left: auto;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: run-dot-pulse 1.4s ease-in-out infinite;
+}
+@keyframes run-dot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .run-dot { animation: none; } }
 .nav a[aria-current="page"]::before {
   content: "";
   position: absolute;
@@ -511,7 +522,7 @@ main {
 .dz-hint { font-size: 0.78rem; color: var(--text-muted); }
 .dz-hint.is-error { color: var(--danger-text); }
 
-/* Input asli tetap ada (fokus + validasi required), hanya disembunyikan secara visual. */
+/* The real input stays (focus + required validation), it is only visually hidden. */
 .dz-input { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 
 .dz-files { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
@@ -608,13 +619,13 @@ output { font-family: var(--font-mono); font-weight: 400; color: var(--text-mute
 .compare:has(input:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .cmp-sizes { display: block; margin-bottom: 6px; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); }
 
-/* Opsi khusus hasil gambar disembunyikan selama hasil akhir = PDF (tanpa JS) */
+/* Image-only options are hidden while the final result = PDF (no JS) */
 form:has(#output option[value="pdf"]:checked) [data-for-image] { display: none; }
 
 /* ---------- Tool page layout ---------- */
 .page > form { max-width: 720px; }
 
-/* Layar lebar: form di kiri (menempel), hasil di kanan, tanpa scroll turun. */
+/* Wide screens: form on the left (sticky), result on the right, no scrolling down. */
 @media (min-width: 1280px) {
   .page:has(> form):has(> .result) {
     display: grid;
@@ -627,7 +638,7 @@ form:has(#output option[value="pdf"]:checked) [data-for-image] { display: none; 
   .page:has(> form):has(> .result) > .result { grid-column: 2; grid-row: 3; margin-top: 0; }
 }
 
-/* ---------- Tabs (halaman bersaudara, mis. Flutter) ---------- */
+/* ---------- Tabs (sibling pages, e.g. Flutter) ---------- */
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -670,7 +681,13 @@ input, select, textarea, button {
   border-radius: 4px;
 }
 
-input[type="checkbox"] { width: auto; }
+input[type="checkbox"], input[type="radio"] { width: auto; }
+#rl-cause { white-space: pre-wrap; border-color: var(--danger, #c0392b); }
+#rl-dialog { max-width: min(560px, 92vw); }
+#rl-dialog label { display: block; margin-top: 10px; }
+#rl-dialog label:has(> input[type="radio"]), #rl-dialog label:has(> input[type="checkbox"]) { display: flex; gap: 8px; align-items: center; }
+#rl-box, #rl-box + h2, #rl-cred, #rl-root-card { margin-bottom: 16px; }
+#rl-root-card ~ h2 { margin-top: 24px; }
 
 textarea { min-height: 120px; font-family: var(--font-mono); font-size: 0.85rem; }
 
@@ -908,57 +925,32 @@ video { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; ba
 
 #browse-list button:hover { border-color: var(--border); background: var(--bg); }
 
-/* ---------- Loading overlay ---------- */
-.loading-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  z-index: 999;
-}
-
-.loading-overlay:not([hidden]) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.loading-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 24px 32px;
-  min-width: 220px;
-}
-
-.spinner {
-  width: 28px;
-  height: 28px;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-#loading-text { margin: 0; font-size: 0.85rem; color: var(--text); }
-
-.shimmer-line {
-  width: 100%;
-  height: 10px;
-  border-radius: 3px;
+/* ---------- Loading placeholders ---------- */
+.shimmer-line, .sk-block {
   background: linear-gradient(90deg, var(--border) 25%, var(--bg) 50%, var(--border) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
+.shimmer-line { width: 100%; height: 10px; border-radius: 3px; }
 
 .shimmer-line.short { width: 60%; }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
+/* shapes used by templates/_skeletons.html */
+.sk-region { margin-top: 16px; }
+.sk-region > .hint { margin: 0 0 12px; }
+.sk-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.sk-grow { flex: 1; display: grid; gap: 8px; }
+.sk-block { border-radius: var(--radius); }
+.sk-icon { width: 36px; height: 36px; flex-shrink: 0; }
+.sk-check { width: 16px; height: 16px; flex-shrink: 0; border-radius: 3px; }
+.sk-size { width: 56px; flex-shrink: 0; }
+.sk-btn { width: 120px; height: 34px; flex-shrink: 0; margin-top: 12px; }
+.sk-row > .sk-btn { margin-top: 0; }
+.sk-img { height: 100px; margin-bottom: 8px; }
+.sk-cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 14px; }
+.sk-video { width: 100%; aspect-ratio: 16 / 9; max-height: 320px; }
+.sk-page { width: min(100%, 360px); aspect-ratio: 1 / 1.4; max-height: 55vh; }
+@media (prefers-reduced-motion: reduce) { .shimmer-line, .sk-block { animation: none; } }
 
 @keyframes shimmer {
   0% { background-position: 200% 0; }

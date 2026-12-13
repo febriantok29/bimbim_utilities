@@ -8,7 +8,7 @@
 {% if picker %}
   {{ page_grid_rotate(picker, url_for('pdf_rotate'), 'Putar Halaman Terpilih') }}
 {% else %}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="preview" enctype="multipart/form-data">
   <label>File PDF</label>
   <input type="file" name="pdf" accept=".pdf" required>
   <label>Halaman:sudut (opsional di sini — bisa juga klik-pilih setelah "Lihat Halaman")</label>

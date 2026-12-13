@@ -218,7 +218,7 @@ def images_to_pdf(image_paths: List[Path], output_path: Path, max_kb: Optional[i
     while True:
         for quality in range(95, 15, -5):
             data = build(imgs, quality)
-            # shortcut: berhenti kalau sisi terpendek < 50px, supaya tidak loop tanpa akhir
+            # shortcut: stop when the shortest side < 50px, so it cannot loop forever
             if len(data) <= max_kb * 1024 or (quality == 20 and min(min(i.size) for i in imgs) < 50):
                 output_path.write_bytes(data)
                 return len(imgs)
@@ -335,7 +335,7 @@ def merge_documents(paths: List[Path], output_path: Path) -> int:
                 img = ImageOps.exif_transpose(img)
                 has_alpha = img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info)
                 buf = BytesIO()
-                # shortcut: gambar di-encode ulang (JPEG q90, PNG bila ada alpha); simpan asli jika ukuran harus identik
+                # shortcut: images are re-encoded (JPEG q90, PNG when there is alpha); keep the original if the size must be identical
                 if has_alpha:
                     img.convert("RGBA").save(buf, format="PNG")
                 else:
@@ -373,7 +373,7 @@ def stack_vertical(images):
     width = max(i.width for i in images)
     scaled = [i if i.width == width else i.resize((width, round(i.height * width / i.width)), Image.LANCZOS) for i in images]
     total = sum(i.height for i in scaled)
-    # shortcut: batas 30000 px supaya muat di JPEG (65500 px) dan memori; lebih dari itu pakai DPI lebih kecil / per halaman
+    # shortcut: limit of 30000 px so it fits in JPEG (65500 px) and memory; beyond that use a smaller DPI / per page
     if total > MAX_STACKED_HEIGHT:
         raise ValueError(f"Gambar panjang akan setinggi {total} px (maks {MAX_STACKED_HEIGHT}). Kecilkan DPI atau pilih \"per halaman\".")
     canvas = Image.new("RGB", (width, total), "white")

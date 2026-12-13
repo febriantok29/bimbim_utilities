@@ -3,7 +3,7 @@
 {% block title %}QR Code Generator{% endblock %}
 {% block content %}
 {{ page_head('.QR', 'QR Code Generator', 'qr') }}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="thumbs" enctype="multipart/form-data">
   <label for="text">Teks / URL (satu per baris untuk generate banyak sekaligus)</label>
   <textarea id="text" name="text" placeholder="https://example.com" required></textarea>
 

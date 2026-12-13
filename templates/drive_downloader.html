@@ -5,7 +5,7 @@
 {{ page_head('.GDR', 'Google Drive Bulk Downloader', 'drive') }}
 <p>Select & copy beberapa sel di Google Sheets/Docs (misal kolom "BUKTI" yang isinya hyperlink ke file Drive), lalu paste (Cmd/Ctrl+V) di kotak bawah. Semua link Google Drive di baliknya akan diekstrak, didownload, dan di-zip jadi satu.</p>
 
-<form method="post" id="paste-form" data-loading-text="Mengunduh file dari Google Drive…">
+<form method="post" data-skeleton="files" id="paste-form" data-loading-text="Mengunduh file dari Google Drive…">
   <label for="paste-box">Paste di sini</label>
   <div id="paste-box" class="paste-box" contenteditable="true" data-placeholder="Paste sel yang berisi link Drive di sini…"></div>
   <p class="hint" id="link-counter">Belum ada link Drive terdeteksi.</p>

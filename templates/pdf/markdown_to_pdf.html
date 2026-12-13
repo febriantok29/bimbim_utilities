@@ -3,7 +3,7 @@
 {% block title %}Markdown to PDF{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Markdown ke PDF', 'pdf') }}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="files" enctype="multipart/form-data">
   <label for="text">Tempel teks Markdown</label>
   <textarea id="text" name="text" rows="12" placeholder="# Judul&#10;&#10;Tulis Markdown di sini..."></textarea>
 

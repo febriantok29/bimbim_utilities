@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")"
 
-# --- pastikan git repo & tree bersih ---
+# --- make sure it is a git repo and the tree is clean ---
 if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   echo "Folder ini bukan git repo, nggak bisa update."
   exit 1
@@ -13,7 +13,7 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-# --- tarik perubahan terbaru ---
+# --- pull the latest changes ---
 BEFORE="$(git rev-parse HEAD)"
 echo "Tarik perubahan terbaru..."
 if ! git pull --ff-only; then
@@ -32,7 +32,7 @@ else
 fi
 
 # --- venv ---
-# venv nyimpen path absolut; kalau folder project dipindah, venv lama rusak
+# a venv stores absolute paths; if the project folder is moved, the old venv breaks
 if [ -d .venv ] && ! grep -q "VIRTUAL_ENV=\"$PWD/.venv\"" .venv/bin/activate; then
   echo "Virtualenv lama menunjuk ke lokasi lain (folder dipindah), bikin ulang..."
   rm -rf .venv
@@ -48,7 +48,7 @@ fi
 
 source .venv/bin/activate
 
-# --- install deps, dengan retry kalau gagal ---
+# --- install deps, retry on failure ---
 while true; do
   echo ""
   echo "Install dependencies..."
@@ -65,7 +65,7 @@ while true; do
   esac
 done
 
-# --- refresh graphify (khusus file kode, tanpa LLM) ---
+# --- refresh graphify (code files only, no LLM) ---
 if [ "$BEFORE" != "$AFTER" ] && [ -d graphify-out ] && command -v graphify >/dev/null 2>&1; then
   echo ""
   echo "Refresh graphify..."

@@ -3,7 +3,7 @@
 {% block title %}PDF Split{% endblock %}
 {% block content %}
 {{ page_head('.PDF', 'Pecah PDF', 'split') }}
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="files" enctype="multipart/form-data">
   <label>File PDF yang mau dipecah</label>
   <input type="file" name="pdf" accept=".pdf" required>
   <label>Jumlah halaman per file hasil (contoh: 1 = tiap halaman jadi file terpisah)</label>

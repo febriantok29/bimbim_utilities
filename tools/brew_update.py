@@ -1,4 +1,4 @@
-"""Homebrew update berurutan di thread latar; log dibaca lewat polling (pola sama dengan RegistrationJob)."""
+"""Sequential Homebrew update in a background thread; the log is read by polling (same pattern as RegistrationJob)."""
 from __future__ import annotations
 
 import os
@@ -7,7 +7,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-# Setara `brew update && brew upgrade -y && brew autoremove && brew cleanup`: berhenti di langkah pertama yang gagal.
+# Equivalent to `brew update && brew upgrade -y && brew autoremove && brew cleanup`: stops at the first failing step.
 STEPS = [
     ("Perbarui daftar paket", ["update"]),
     ("Upgrade paket", ["upgrade", "-y"]),
@@ -26,9 +26,9 @@ def find_brew() -> str | None:
 class BrewJob:
     def __init__(self, steps: list[tuple[str, list[str]]]) -> None:
         self.steps = steps
-        self.state = ["menunggu"] * len(steps)
+        self.state = ["pending"] * len(steps)
         self.lines: list[str] = []
-        self.dropped = 0  # baris terbuang dari depan; menjaga indeks `since` tetap konsisten
+        self.dropped = 0  # lines dropped from the front; keeps the `since` index consistent
         self.finished = False
         self._lock = threading.Lock()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -49,7 +49,7 @@ class BrewJob:
         try:
             for i, (title, argv) in enumerate(self.steps):
                 with self._lock:
-                    self.state[i] = "jalan"
+                    self.state[i] = "running"
                 self._add(f"$ {' '.join(argv)}  ({title})")
                 try:
                     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -61,14 +61,14 @@ class BrewJob:
                     self._add(str(error))
                     code = 1
                 with self._lock:
-                    self.state[i] = "ok" if code == 0 else "gagal"
+                    self.state[i] = "done" if code == 0 else "failed"
                 if code != 0:
                     self._add(f"Berhenti: langkah gagal (kode {code}).")
                     break
-        except Exception as error:  # noqa: BLE001 - apa pun yang terjadi, job harus berakhir agar tombol tidak terkunci
+        except Exception as error:  # noqa: BLE001 - whatever happens, the job must end so the button is not left locked
             self._add(f"Galat tak terduga: {error}")
             with self._lock:
-                self.state[i] = "gagal"
+                self.state[i] = "failed"
         finally:
             with self._lock:
                 self.finished = True
@@ -81,7 +81,7 @@ class BrewJob:
                 "lines": self.lines[start:],
                 "next": self.dropped + len(self.lines),
                 "finished": self.finished,
-                "ok": self.finished and all(s == "ok" for s in self.state),
+                "ok": self.finished and all(s == "done" for s in self.state),
             }
 
 

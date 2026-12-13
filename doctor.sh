@@ -7,7 +7,7 @@ FAILED=0
 ok()   { echo "  ✓ $1"; }
 warn() { echo "  ✗ $1"; }
 
-# Binary opsional: nama fitur, perintah, cara install
+# Optional binaries: feature name, command, how to install
 check_bin() {
   local feature="$1" bin="$2" hint="$3"
   if command -v "$bin" >/dev/null 2>&1; then

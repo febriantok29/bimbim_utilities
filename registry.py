@@ -1,4 +1,4 @@
-"""Satu-satunya daftar tool. Sidebar, beranda, hub PDF, dan pencarian semua membaca dari sini."""
+"""The single list of tools. The sidebar, home page, PDF hub and search all read from here."""
 from __future__ import annotations
 
 
@@ -87,13 +87,9 @@ CATEGORIES = [
         ],
     },
     {
-        "key": "lain",
-        "title": "Utilitas Lain",
+        "key": "dev",
+        "title": "Developer",
         "tools": [
-            _tool("qr", "qr_page", ".QR", "QR Code Generator", "Bikin QR dari teks/URL, bisa banyak sekaligus.", "qr",
-                  "qr code barcode link url"),
-            _tool("drive", "drive_downloader_page", ".GDR", "Google Drive Bulk Downloader", "Paste sel berisi link Drive, download & zip semua sekaligus.", "drive",
-                  "google drive download unduh link zip"),
             _tool("flutter", "flutter_cleanup_page", ".CLN", "Flutter Cleanup", "Bersihkan build/.dart_tool/Pods proyek Flutter dan cache paket ~/.pub-cache.", "trash",
                   "flutter dart pub cache build bersih hapus pods",
                   endpoints=["flutter_cleanup_page", "flutter_cleanup_browse", "flutter_cache_cleanup_page",
@@ -104,6 +100,21 @@ CATEGORIES = [
                   "Jalankan brew update, upgrade, autoremove, dan cleanup sekaligus (hanya di komputer ini).", "refresh",
                   "brew homebrew update upgrade autoremove cleanup paket mac",
                   endpoints=["brew_page", "brew_run", "brew_status"]),
+            _tool("release", "release_page", ".DEP", "Build & Deploy",
+                  "Build dan upload iOS (App Store Connect) atau build Android lewat script tiap proyek Flutter, dengan progres dan riwayat.", "upload",
+                  "build deploy ios android flutter ipa aab testflight app store connect upload release rilis",
+                  endpoints=["release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder",
+                             "release_start", "release_status", "release_cancel"]),
+        ],
+    },
+    {
+        "key": "lain",
+        "title": "Utilitas Lain",
+        "tools": [
+            _tool("qr", "qr_page", ".QR", "QR Code Generator", "Bikin QR dari teks/URL, bisa banyak sekaligus.", "qr",
+                  "qr code barcode link url"),
+            _tool("drive", "drive_downloader_page", ".GDR", "Google Drive Bulk Downloader", "Paste sel berisi link Drive, download & zip semua sekaligus.", "drive",
+                  "google drive download unduh link zip"),
         ],
     },
 ]
@@ -114,12 +125,12 @@ def all_tools() -> list[dict]:
 
 
 def cross_listed(category_key: str) -> list[dict]:
-    """Tool dari kategori lain yang juga ditampilkan di kategori ini (field also_in)."""
+    """Tools from other categories that are also shown in this category (also_in field)."""
     return [t for t in all_tools() if category_key in t["also_in"]]
 
 
 def active_tool(endpoint: str | None, args) -> dict | None:
-    """Tool yang cocok dengan halaman saat ini; yang punya params (mis. ?mode=compress) dicek dulu."""
+    """The tool matching the current page; those with params (e.g. ?mode=compress) are checked first."""
     if not endpoint:
         return None
     for t in sorted(all_tools(), key=lambda t: -len(t["params"])):

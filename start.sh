@@ -9,7 +9,7 @@ port_busy() {
 }
 
 # --- venv ---
-# venv nyimpen path absolut; kalau folder project dipindah, venv lama rusak (pip/python nggak ketemu)
+# a venv stores absolute paths; if the project folder is moved, the old venv breaks (pip/python not found)
 if [ -d .venv ] && ! grep -q "VIRTUAL_ENV=\"$PWD/.venv\"" .venv/bin/activate; then
   echo "Virtualenv lama menunjuk ke lokasi lain (folder dipindah), bikin ulang..."
   rm -rf .venv
@@ -25,7 +25,7 @@ fi
 
 source .venv/bin/activate
 
-# --- install deps, dengan retry kalau gagal ---
+# --- install deps, retry on failure ---
 while true; do
   echo "Install dependencies..."
   if python -m pip install -q -r requirements.txt; then
@@ -41,7 +41,7 @@ while true; do
   esac
 done
 
-# --- cek port, tawarkan ganti kalau bentrok ---
+# --- check the port, offer another one on conflict ---
 while port_busy "$PORT"; do
   echo ""
   echo "Port $PORT lagi dipakai proses lain (di Mac, port 5000 sering kepakai AirPlay Receiver)."
@@ -59,7 +59,7 @@ URL="http://127.0.0.1:$PORT"
 echo ""
 echo "Menyalakan server di $URL (browser dibuka otomatis kalau sudah siap)..."
 
-# tunggu server beneran jawab, baru buka browser (maks ~60 detik)
+# wait until the server really answers, then open the browser (max ~60 seconds)
 (
   for _ in $(seq 1 120); do
     if curl -s -o /dev/null --max-time 1 "$URL"; then

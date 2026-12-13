@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Build &amp; Deploy{% endblock %}
+{% block content %}
+{% set mode_labels = {"prepare": "Siapkan saja", "upload": "Build + upload", "aab": "App Bundle"} %}
+{{ page_head('.DEP', 'Build & Deploy', 'upload') }}
+<nav class="tabs" aria-label="Platform">
+  {% for key, cfg in platforms.items() %}
+  <a href="{{ url_for('release_page', platform=key) }}"{% if key == platform %} class="active" aria-current="page"{% endif %}>{{ cfg.label }}</a>
+  {% endfor %}
+</nav>
+<p>Menjalankan <code>{{ platforms[platform].script }}</code> milik tiap proyek, jadi semua aturannya (cek Info.plist, versi harus naik, flutter clean pintar) tetap dari script itu. Hanya bisa dipakai dari komputer ini.</p>
+
+<div id="rl"
+     data-platform="{{ platform }}"
+     data-url-start="{{ url_for('release_start') }}" data-url-status="{{ url_for('release_status') }}"
+     data-url-cancel="{{ url_for('release_cancel') }}" data-url-folder="{{ url_for('release_folder') }}"
+     data-url-credentials="{{ url_for('release_credentials') }}" data-url-credentials-delete="{{ url_for('release_credentials_delete') }}"
+     data-url-projects="{{ url_for('release_projects', platform=platform) }}"
+     data-url-browse="{{ url_for('flutter_cleanup_browse') }}"></div>
+
+<section class="result" id="rl-root-card">
+  {% if root_missing %}
+  <h2>Di mana folder proyek Flutter kamu berada?</h2>
+  <p class="hint">Folder yang tersimpan sebelumnya sudah tidak ada (mungkin dipindah). Pilih folder yang berisi proyek-proyek Flutter, misalnya folder <code>Work</code>.</p>
+  {% else %}
+  <h2>Folder proyek</h2>
+  {% endif %}
+  <div class="result-actions" style="margin-top:0">
+    <input type="text" id="rl-root" value="{{ root }}" style="width:auto;flex:1" aria-label="Folder proyek">
+    <button type="button" id="rl-browse" class="btn-secondary" style="margin-top:0">Browse…</button>
+    <button type="button" id="rl-root-save" style="margin-top:0">{{ 'Simpan' if root_missing else 'Ganti folder' }}</button>
+  </div>
+  <p class="hint" id="rl-root-msg" role="status"></p>
+</section>
+
+{% if platform == 'ios' %}
+<section class="result" id="rl-cred">
+  <h2>Kredensial App Store Connect</h2>
+  <p>
+    <span id="rl-cred-key">{{ '✔' if creds.key_id else '✗' }} Key ID</span> &middot;
+    <span id="rl-cred-issuer">{{ '✔' if creds.issuer_id else '✗' }} Issuer ID</span> &middot;
+    <span id="rl-cred-p8">{{ '✔ file .p8 ditemukan' if creds.p8 else '✗ file .p8 belum ditemukan' }}</span>
+  </p>
+  <p class="hint">Disimpan di Keychain macOS komputer ini. Nilainya tidak pernah ditampilkan lagi, jadi isi ulang kalau mau mengganti. File <code>AuthKey_&lt;Key ID&gt;.p8</code> harus ada di <code>~/.appstoreconnect/private_keys/</code>.</p>
+  <form id="rl-cred-form" autocomplete="off">
+    <label for="rl-key">Key ID{% if creds.key_id %} <span class="hint">(kosongkan untuk tetap memakai yang tersimpan)</span>{% endif %}</label>
+    <input type="password" id="rl-key" name="key_id" autocomplete="off" spellcheck="false" maxlength="10">
+    <label for="rl-issuer">Issuer ID{% if creds.issuer_id %} <span class="hint">(kosongkan untuk tetap memakai yang tersimpan)</span>{% endif %}</label>
+    <input type="password" id="rl-issuer" name="issuer_id" autocomplete="off" spellcheck="false" maxlength="36">
+    <div class="result-actions">
+      <button type="submit">{{ 'Simpan perubahan' if creds.key_id or creds.issuer_id else 'Simpan' }}</button>
+      {% if creds.key_id or creds.issuer_id %}<button type="button" id="rl-cred-clear" class="btn-secondary">Hapus dari Keychain</button>{% endif %}
+    </div>
+    <p class="hint" id="rl-cred-msg" role="status"></p>
+  </form>
+</section>
+{% endif %}
+
+{% if not root_missing %}
+<h2>Proyek</h2>
+<div id="rl-projects" class="result" data-lazy-src="{{ url_for('release_projects', platform=platform) }}" aria-busy="true">
+  <p class="hint">Mencari proyek Flutter, bisa beberapa detik…</p>
+  <div style="display:grid;gap:10px;margin-top:12px">
+    <div class="shimmer-line"></div><div class="shimmer-line"></div><div class="shimmer-line"></div><div class="shimmer-line short"></div>
+  </div>
+</div>
+<p class="hint"><button type="button" id="rl-refresh" class="btn-secondary" style="margin:0">Muat ulang daftar</button></p>
+{% endif %}
+
+<dialog id="rl-dialog">
+  <form id="rl-form" method="dialog">
+    <div id="rl-step1">
+      <h2 id="rl-dtitle"></h2>
+      {% if platform == 'ios' %}
+      <label>Mau apa?</label>
+      <label><input type="radio" name="mode" value="upload" checked> Build + upload ke App Store Connect</label>
+      <label><input type="radio" name="mode" value="prepare"> Siapkan saja (clean bila perlu + pub get)</label>
+      {% else %}
+      <input type="hidden" name="mode" value="aab">
+      <p>Build App Bundle (.aab). Unggah ke Play Console tetap manual.</p>
+      {% endif %}
+      <label for="rl-clean">flutter clean</label>
+      <select id="rl-clean" name="clean">
+        <option value="auto">Otomatis (script yang menentukan)</option>
+        <option value="yes">Selalu clean</option>
+        <option value="no">Lewati clean</option>
+      </select>
+      {% if platform == 'ios' %}
+      <label><input type="checkbox" name="deep" value="1"> Pembersihan dalam (hapus DerivedData dan cache SwiftPM)</label>
+      {% endif %}
+      <div id="rl-version-wrap">
+        <label for="rl-version">Nama versi (x.y.z) <span class="hint" id="rl-version-hint"></span></label>
+        <input type="text" id="rl-version" name="version" inputmode="numeric" placeholder="1.8.2" autocomplete="off">
+        <label for="rl-build">Nomor build <span class="hint" id="rl-build-hint"></span></label>
+        <input type="text" id="rl-build" name="build" inputmode="numeric" placeholder="58" autocomplete="off">
+      </div>
+      {% if platform == 'ios' %}
+      <label id="rl-plist-wrap"><input type="checkbox" name="allow_plist" value="1"> Lanjut meski Info.plist kurang deskripsi izin (biasanya jangan: Apple menolak setelah build)</label>
+      {% endif %}
+      <p class="hint" id="rl-error" role="alert"></p>
+      <div class="result-actions">
+        <button type="button" id="rl-next">Lanjut</button>
+        <button type="button" id="rl-cancel1" class="btn-secondary">Batal</button>
+      </div>
+    </div>
+    <div id="rl-step2" hidden>
+      <h2>Periksa dulu</h2>
+      <ul id="rl-summary" class="file-list"></ul>
+      <p id="rl-warn" class="result"></p>
+      <div class="result-actions">
+        <button type="button" id="rl-go">Mulai</button>
+        <button type="button" id="rl-back" class="btn-secondary">Kembali</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="rl-browse-dialog">
+  <p class="thumb-name" id="rl-browse-path" style="word-break:break-all"></p>
+  <div class="result-actions" style="margin-top:0"><button type="button" id="rl-browse-up">⬆ Up</button></div>
+  <ul class="file-list" id="rl-browse-list"></ul>
+  <div class="result-actions">
+    <button type="button" id="rl-browse-select">Pilih folder ini</button>
+    <button type="button" id="rl-browse-cancel" class="btn-secondary">Batal</button>
+  </div>
+</dialog>
+
+<section id="rl-box" class="result" hidden aria-live="polite">
+  <h2 id="rl-title"></h2>
+  <p class="hint" id="rl-meta"></p>
+  <ol id="rl-steps" class="file-list"></ol>
+  <div id="rl-cause" class="result" hidden></div>
+  <div class="result-actions">
+    <button type="button" id="rl-stop" class="btn-secondary" hidden>Batalkan</button>
+    <button type="button" id="rl-retry" hidden>Coba lagi</button>
+    <button type="button" id="rl-copy" class="btn-secondary">Salin log</button>
+  </div>
+  <details id="rl-details">
+    <summary>Tampilkan detail (log)</summary>
+    <pre id="rl-log" class="thumb-name" style="max-height:360px;overflow:auto;white-space:pre-wrap;word-break:break-word"></pre>
+  </details>
+</section>
+
+<h2>Riwayat</h2>
+{% if history %}
+<table>
+  <thead><tr><th>Waktu</th><th>Proyek</th><th>Mode</th><th>Versi</th><th>Hasil</th><th>Lama</th></tr></thead>
+  <tbody>
+    {% for h in history %}
+    <tr>
+      <td>{{ h.time.replace('T', ' ')[:16] }}</td>
+      <td>{{ h.project }} <span class="hint">{{ platforms[h.platform].label if h.platform in platforms else h.platform }}</span></td>
+      <td>{{ mode_labels.get(h.mode, h.mode) }}</td>
+      <td>{% if h.version %}{{ h.version }}+{{ h.build }}{% else %}–{% endif %}</td>
+      <td>{{ status_labels.get(h.status, h.status) }}</td>
+      <td>{{ h.duration // 60 }}m {{ h.duration % 60 }}d</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="hint">Belum ada proses yang dijalankan dari menu ini.</p>
+{% endif %}
+<script src="{{ url_for('static', filename='release.js') }}"></script>
+{% endblock %}

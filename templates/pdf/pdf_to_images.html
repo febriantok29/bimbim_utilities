@@ -4,7 +4,7 @@
 {% block content %}
 {{ page_head('.PDF', 'PDF ke Gambar', 'pdf-to-images') }}
 <p>Butuh Poppler terpasang di server.</p>
-<form method="post" enctype="multipart/form-data">
+<form method="post" data-skeleton="thumbs" enctype="multipart/form-data">
   <label>File PDF (bisa pilih lebih dari satu)</label>
   <input type="file" name="pdfs" accept=".pdf" multiple required>
   <div class="row">

@@ -28,7 +28,7 @@ confirm() {
   [[ "$answer" =~ ^[yY]$ ]]
 }
 
-# --- sampah build/cache, aman dihapus (.venv dan .git nggak disentuh) ---
+# --- build junk/cache, safe to delete (.venv and .git are not touched) ---
 JUNK=()
 while IFS= read -r p; do
   JUNK+=("$p")
@@ -47,7 +47,7 @@ else
   fi
 fi
 
-# --- isi folder hasil kerja: export/ dan import/ (folder tetap dipertahankan) ---
+# --- work output folders: export/ and import/ (the folders themselves are kept) ---
 for dir in export import; do
   [ -d "$dir" ] || continue
   if [ -z "$(ls -A "$dir")" ]; then
@@ -66,7 +66,7 @@ for dir in export import; do
   fi
 done
 
-# --- opsional: .venv dan cache graphify ---
+# --- optional: .venv and the graphify cache ---
 if [ "$ALL" -eq 1 ]; then
   for target in .venv graphify-out/cache; do
     [ -d "$target" ] || continue

@@ -4,7 +4,7 @@
 {% block content %}
 {{ page_head('.XLS', 'Text ke Spreadsheet', 'sheet') }}
 <p>Paste teks hasil export transaksi bank (format list mutasi), lalu pilih format output.</p>
-<form method="post">
+<form method="post" data-skeleton="sheet">
   <label for="raw_text">Teks transaksi</label>
   <textarea id="raw_text" name="raw_text" required>{{ request.form.get('raw_text', '') }}</textarea>
 

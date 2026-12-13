@@ -5,7 +5,7 @@
 {{ page_head('.OCR', 'OCR (Scan/Foto ke PDF Searchable)', 'text') }}
 <p>Upload PDF hasil scan atau foto dokumen (JPG/PNG) yang isinya cuma gambar (belum bisa di-search/copy teksnya). Hasilnya PDF baru yang teksnya sudah bisa di-search &amp; di-copy, tapi tampilannya tetap sama seperti gambar aslinya.</p>
 <p>Butuh <code>tesseract</code> + <code>ghostscript</code> terpasang di server (<code>brew install tesseract tesseract-lang ghostscript</code>). File besar/banyak bisa lama karena diproses sinkron.</p>
-<form method="post" enctype="multipart/form-data" data-loading-text="Memproses OCR, mohon tunggu…">
+<form method="post" data-skeleton="files" enctype="multipart/form-data" data-loading-text="Memproses OCR, mohon tunggu…">
   <label for="files">File PDF/gambar (bisa pilih lebih dari 1)</label>
   <input type="file" id="files" name="files" accept=".pdf,image/*" multiple required>
 

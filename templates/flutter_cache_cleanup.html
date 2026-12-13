@@ -16,7 +16,7 @@
   <noscript><p><a href="{{ url_for('flutter_cache_cleanup_summary') }}">Lihat isi cache</a></p></noscript>
 </div>
 
-<form method="post" id="cache-form" data-loading-text="Menghitung pratinjau gc, mohon tunggu…">
+<form method="post" data-skeleton="select-list" id="cache-form" data-loading-text="Menghitung pratinjau gc, mohon tunggu…">
   <label for="root">Folder root proyek</label>
   <div class="result-actions" style="margin-top:0">
     <input type="text" id="root" name="root" value="{{ root }}" required style="width:auto;flex:1">
@@ -98,7 +98,7 @@
   </ul>
   {% endif %}
 
-  <form method="post" data-loading-text="Menjalankan gc, mohon tunggu…">
+  <form method="post" data-skeleton="select-list" data-loading-text="Menjalankan gc, mohon tunggu…">
     <input type="hidden" name="root" value="{{ root }}">
     <input type="hidden" name="stage" value="confirm">
     {% if preview.unregistered %}

@@ -1,0 +1,27 @@
+{# Placeholders shown inside the page while a form is being processed; app.js clones the one named by form[data-skeleton]. #}
+<template id="sk-single">
+  <div class="sk-row"><div class="sk-block sk-icon"></div><div class="sk-grow"><div class="shimmer-line"></div><div class="shimmer-line short"></div></div></div>
+  <div class="sk-block sk-btn"></div>
+</template>
+<template id="sk-files">
+  {% for _ in range(3) %}<div class="sk-row"><div class="sk-block sk-icon"></div><div class="sk-grow"><div class="shimmer-line"></div><div class="shimmer-line short"></div></div><div class="sk-block sk-btn"></div></div>{% endfor %}
+</template>
+<template id="sk-thumbs">
+  <div class="thumb-grid">
+    {% for _ in range(6) %}<div class="thumb"><div class="sk-block sk-img"></div><div class="shimmer-line"></div></div>{% endfor %}
+  </div>
+</template>
+<template id="sk-sheet">
+  {% for _ in range(6) %}<div class="sk-cells"><div class="shimmer-line"></div><div class="shimmer-line"></div><div class="shimmer-line"></div></div>{% endfor %}
+</template>
+<template id="sk-video">
+  <div class="sk-block sk-video"></div>
+  <div class="sk-row"><div class="sk-grow"><div class="shimmer-line"></div><div class="shimmer-line short"></div></div><div class="sk-block sk-btn"></div></div>
+</template>
+<template id="sk-preview">
+  <div class="sk-block sk-page"></div>
+  <div class="sk-block sk-btn"></div>
+</template>
+<template id="sk-select-list">
+  {% for _ in range(5) %}<div class="sk-row"><div class="sk-block sk-check"></div><div class="sk-grow"><div class="shimmer-line"></div></div><div class="shimmer-line sk-size"></div></div>{% endfor %}
+</template>
