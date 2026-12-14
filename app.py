@@ -28,6 +28,7 @@ from tools import (
     remove_bg_utils,
     text_to_spreadsheet,
     video_converter,
+    watermark,
 )
 
 app = Flask(__name__)
@@ -269,6 +270,67 @@ def image_converter_page():
         zip_result = make_zip(outputs, tmpdir, output_filename(custom_name, "gambar-dikompres" if mode == "compress" else "gambar-dikonversi", "zip"))
     tmpdir.cleanup()
     return render_template("image_converter.html", mode=mode, result={"files": items, "zip": zip_result})
+
+
+# ---------------- Watermark ----------------
+def watermark_variables() -> list[dict]:
+    """The {variables} a watermark text may use, with an example each, for the chips under the text field."""
+    example = watermark.variable_values("ktp-budi")
+    return [{"token": f"{{{k}}}", "label": label, "example": example[k]} for k, label in watermark.VARIABLES.items()]
+
+
+@app.route("/watermark", methods=["GET", "POST"])
+def watermark_page():
+    if request.method == "GET":
+        return render_template("watermark.html", variables=watermark_variables())
+
+    back = redirect(url_for("watermark_page"))
+    files = [f for f in request.files.getlist("files") if f.filename]
+    if not files:
+        flash("Pilih minimal 1 gambar atau PDF.")
+        return back
+    if len(files) > watermark.MAX_FILES:
+        flash(f"Maksimal {watermark.MAX_FILES} file sekali proses.")
+        return back
+    layout = request.form.get("layout", "tiled")
+    text = request.form.get("text", "")
+    try:
+        watermark.render_text(text, "contoh")  # fail early on an empty, too long or unknown-variable text
+        size_pct = form_int("size", 2, 15, "Ukuran teks") or 5
+        opacity = form_int("opacity", 5, 100, "Transparansi") or 45
+        if layout not in watermark.LAYOUTS:
+            raise ValueError("Posisi watermark tidak dikenal.")
+    except ValueError as e:
+        flash(str(e))
+        return back
+
+    tmpdir = tempfile.TemporaryDirectory()
+    output_dir = Path(tmpdir.name) / "output"
+    output_dir.mkdir()
+    taken: set[str] = set()
+    for f in files:
+        name = Path(f.filename).name
+        try:
+            data, ext = watermark.stamp_file(f.read(), watermark.render_text(text, Path(name).stem), layout, size_pct, opacity)
+        except ValueError as e:
+            flash(f"{name}: {e}")
+            continue
+        stem, n = safe_filename(Path(name).stem), 1
+        out_name = f"{stem}.{ext}"
+        while out_name in taken:  # two uploads with the same name must not overwrite each other
+            n += 1
+            out_name = f"{stem}-{n}.{ext}"
+        taken.add(out_name)
+        (output_dir / out_name).write_bytes(data)
+
+    outputs = sorted(output_dir.iterdir())
+    if not outputs:
+        tmpdir.cleanup()
+        return back
+    items = as_items(outputs)
+    zip_result = make_zip(outputs, tmpdir, output_filename("", "watermark", "zip")) if len(outputs) > 1 else None
+    tmpdir.cleanup()  # ID photos are sensitive: nothing stays on disk after the response is built
+    return render_template("watermark.html", result={"files": items, "zip": zip_result}, variables=watermark_variables())
 
 
 # ---------------- Envelope label ----------------
@@ -1357,12 +1419,13 @@ def flutter_cache_cleanup_register_status():
 LOCAL_ONLY_ENDPOINTS = (
     "brew_page", "brew_run", "brew_status",
     "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
+    "watermark_page",  # ID photos: they may only be sent to this machine, never to a remote host
 )
 
 
 @app.before_request
 def _brew_local_only():
-    # These run commands on this machine. remote_addr alone is not enough (other web pages in the browser also come from
+    # These run commands on this machine or handle personal documents. remote_addr alone is not enough (other web pages in the browser also come from
     # loopback), so Host must be localhost and Origin, when present, must equal Host.
     if request.endpoint not in LOCAL_ONLY_ENDPOINTS:
         return None

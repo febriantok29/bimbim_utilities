@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Watermark{% endblock %}
+{% block content %}
+{{ page_head('.WM', 'Watermark', 'stamp') }}
+<form method="post" data-skeleton="thumbs" enctype="multipart/form-data" data-swap data-loading-text="Memberi watermark…">
+  <label for="files">Gambar atau PDF (bisa pilih lebih dari 1)</label>
+  <input type="file" id="files" name="files" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required>
+  <p class="hint">JPG, PNG, WEBP, dan PDF. Semua diproses di komputer ini: tidak dikirim ke internet dan tidak disimpan; data lokasi (EXIF) di foto ikut dihapus.</p>
+
+  <label for="text">Teks watermark</label>
+  <input type="text" id="text" name="text" maxlength="120" required placeholder="mis. Hanya untuk daftar BANK X, {date}">
+  <div class="var-chips" role="group" aria-label="Variabel yang bisa dipakai di teks">
+    <span class="hint">Klik untuk menyisipkan:</span>
+    {% for v in variables %}
+    <button type="button" class="btn-secondary" data-var="{{ v.token }}" title="{{ v.label }}, mis. {{ v.example }}"><code>{{ v.token }}</code> {{ v.label }}</button>
+    {% endfor %}
+  </div>
+  <p class="hint">Sebut tujuan dan tanggalnya, supaya salinan yang bocor tidak bisa dipakai untuk keperluan lain. Tiap file memakai nilainya sendiri, mis. <code>{file}</code> menjadi nama file itu.</p>
+
+  <fieldset class="seg">
+    <legend class="sr-only">Posisi</legend>
+    <label><input type="radio" name="layout" value="tiled" checked><span>Memenuhi halaman</span></label>
+    <label><input type="radio" name="layout" value="bottom"><span>Di bawah</span></label>
+    <label><input type="radio" name="layout" value="center"><span>Tengah</span></label>
+  </fieldset>
+
+  <label for="size">Ukuran teks <output id="size-out" for="size">5</output>%</label>
+  <input type="range" id="size" name="size" min="2" max="15" step="1" value="5">
+
+  <label for="opacity">Transparansi <output id="opacity-out" for="opacity">45</output>%</label>
+  <input type="range" id="opacity" name="opacity" min="5" max="100" step="5" value="45">
+  <p class="hint">Makin besar angkanya, makin jelas tulisannya.</p>
+
+  <button type="submit">Beri watermark</button>
+</form>
+<script>
+  const text = document.getElementById('text');
+  document.querySelectorAll('[data-var]').forEach((b) => b.addEventListener('click', () => {
+    const at = text.selectionStart ?? text.value.length;
+    text.setRangeText(b.dataset.var, at, text.selectionEnd ?? at, 'end');
+    text.focus();
+  }));
+  for (const id of ['size', 'opacity']) {
+    const input = document.getElementById(id), out = document.getElementById(`${id}-out`);
+    input.addEventListener('input', () => (out.textContent = input.value));
+  }
+</script>
+
+{% if result %}
+<div class="result">
+  <h2>Hasil</h2>
+  <div class="thumb-grid">
+    {% for item in result.files %}
+    <div class="thumb" data-size="{{ item.size }}">
+      {% if item.previewable %}
+      <a href="{{ item.data_uri }}" target="_blank"><img src="{{ item.data_uri }}" alt="{{ item.name }}"></a>
+      {% else %}
+      <div class="thumb-placeholder">{{ item.name.rsplit('.', 1)[-1] | upper }}</div>
+      {% endif %}
+      <span class="thumb-name">{{ item.name }}</span>
+      <a class="btn-download" href="{{ item.data_uri }}" download="{{ item.name }}">Download{% if item.size %} · {{ item.size }}{% endif %}</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% if result.zip %}
+  <div class="result-actions">
+    <a class="btn-download" href="{{ result.zip.data_uri }}" download="{{ result.zip.name }}">Download semua (.zip)</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import io
 import math
-from datetime import date
+import re
+from datetime import datetime
 
 import fitz
 from PIL import Image, ImageDraw, ImageFont, ImageOps
@@ -24,10 +25,21 @@ MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", 
 IMAGE_FORMATS = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
-def render_text(text: str, today: date | None = None) -> str:
-    """The text to stamp: whitespace tidied and `{date}` replaced by today's date (e.g. 14 Des 2026)."""
-    d = today or date.today()
-    text = " ".join(text.replace("{date}", f"{d.day} {MONTHS[d.month - 1]} {d.year}").split())
+VARIABLES = {"date": "tanggal hari ini", "time": "jam sekarang", "file": "nama file (tanpa .jpg/.pdf)"}  # shown to the user
+
+
+def variable_values(file_stem: str = "", now: datetime | None = None) -> dict[str, str]:
+    now = now or datetime.now()
+    return {"date": f"{now.day} {MONTHS[now.month - 1]} {now.year}", "time": f"{now:%H:%M}", "file": file_stem}
+
+
+def render_text(text: str, file_stem: str = "", now: datetime | None = None) -> str:
+    """The text to stamp: `{date}`, `{time}` and `{file}` filled in, whitespace tidied. Unknown `{names}` are an error."""
+    values = variable_values(file_stem, now)
+    unknown = sorted({m for m in re.findall(r"\{(\w+)\}", text) if m not in values})
+    if unknown:
+        raise ValueError(f"Variabel {{{unknown[0]}}} tidak dikenal. Yang tersedia: " + ", ".join(f"{{{k}}}" for k in VARIABLES) + ".")
+    text = " ".join(re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], text).split())
     if not text:
         raise ValueError("Isi teks watermark dulu.")
     if len(text) > MAX_TEXT:
@@ -123,11 +135,13 @@ def stamp_pdf(data: bytes, text: str, layout: str, size_pct: int, opacity: int) 
         if doc.page_count > MAX_PDF_PAGES:
             raise ValueError(f"PDF terlalu panjang (maksimal {MAX_PDF_PAGES} halaman).")
         for page in doc:
-            rect = page.rect
-            layer = make_layer((round(rect.width * 2), round(rect.height * 2)), text, layout, size_pct, opacity)
+            shown = page.rect  # the page as the viewer shows it (after /Rotate)
+            layer = make_layer((round(shown.width * 2), round(shown.height * 2)), text, layout, size_pct, opacity)
+            # PyMuPDF places images in unrotated page coordinates, so turn the layer back by the page rotation
+            layer = layer.rotate(page.rotation, expand=True)
             png = io.BytesIO()
             layer.save(png, "PNG")
-            page.insert_image(rect, stream=png.getvalue(), overlay=True)
+            page.insert_image(shown * page.derotation_matrix, stream=png.getvalue(), overlay=True)
         return doc.tobytes(deflate=True)
     finally:
         doc.close()
