@@ -18,6 +18,7 @@ from tools.envelope_label import load_font
 LAYOUTS = ("tiled", "bottom", "center")
 MAX_FILES = 20
 MAX_TEXT = 120
+MAX_LINES = 4
 MAX_PIXELS = 60_000_000
 MAX_PDF_PAGES = 200
 ANGLE = 30  # degrees, counter-clockwise, for tiled and center
@@ -39,11 +40,15 @@ def render_text(text: str, file_stem: str = "", now: datetime | None = None) -> 
     unknown = sorted({m for m in re.findall(r"\{(\w+)\}", text) if m not in values})
     if unknown:
         raise ValueError(f"Variabel {{{unknown[0]}}} tidak dikenal. Yang tersedia: " + ", ".join(f"{{{k}}}" for k in VARIABLES) + ".")
-    text = " ".join(re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], text).split())
+    filled = re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], text)
+    lines = [" ".join(line.split()) for line in filled.splitlines()]
+    text = "\n".join(line for line in lines if line)  # Enter in the form means a new line
     if not text:
         raise ValueError("Isi teks watermark dulu.")
     if len(text) > MAX_TEXT:
         raise ValueError(f"Teks watermark maksimal {MAX_TEXT} karakter.")
+    if text.count("\n") >= MAX_LINES:
+        raise ValueError(f"Teks watermark maksimal {MAX_LINES} baris.")
     return text
 
 
@@ -58,7 +63,7 @@ def _font(size: int):
 
 
 def _draw_text(layer: Image.Image, xy: tuple[int, int], text: str, font, alpha: int) -> None:
-    ImageDraw.Draw(layer).text(xy, text, font=font, fill=(255, 255, 255, alpha),
+    ImageDraw.Draw(layer).text(xy, text, font=font, fill=(255, 255, 255, alpha), align="center",
                                stroke_width=max(1, round(font.size / 14)) if hasattr(font, "size") else 1,
                                stroke_fill=(0, 0, 0, alpha))
 
@@ -68,9 +73,9 @@ def _fit(text: str, size: int, max_width: int):
     probe = ImageDraw.Draw(Image.new("L", (1, 1)))
     while True:
         font = _font(size)
-        left, top, right, bottom = probe.textbbox((0, 0), text, font=font)
+        left, top, right, bottom = probe.multiline_textbbox((0, 0), text, font=font, align="center")
         if right - left <= max_width or size <= 10:
-            return font, right - left, bottom - top
+            return font, math.ceil(right - left), math.ceil(bottom - top)
         size = max(10, int(size * 0.9))
 
 

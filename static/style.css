@@ -705,6 +705,7 @@ button {
 button:hover { opacity: 0.9; }
 
 .hint { font-size: 0.8rem; margin-top: 6px; }
+textarea#text { min-height: 0; font-family: inherit; font-size: 1rem; resize: vertical; }
 .var-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
 .var-chips button { margin: 0; padding: 4px 10px; font-size: 0.8rem; }
 

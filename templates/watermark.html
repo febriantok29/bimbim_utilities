@@ -9,14 +9,14 @@
   <p class="hint">JPG, PNG, WEBP, dan PDF. Semua diproses di komputer ini: tidak dikirim ke internet dan tidak disimpan; data lokasi (EXIF) di foto ikut dihapus.</p>
 
   <label for="text">Teks watermark</label>
-  <input type="text" id="text" name="text" maxlength="120" required placeholder="mis. Hanya untuk daftar BANK X, {date}">
+  <textarea id="text" name="text" rows="2" maxlength="120" required placeholder="mis. Hanya untuk daftar BANK X&#10;{date}"></textarea>
   <div class="var-chips" role="group" aria-label="Variabel yang bisa dipakai di teks">
     <span class="hint">Klik untuk menyisipkan:</span>
     {% for v in variables %}
     <button type="button" class="btn-secondary" data-var="{{ v.token }}" title="{{ v.label }}, mis. {{ v.example }}"><code>{{ v.token }}</code> {{ v.label }}</button>
     {% endfor %}
   </div>
-  <p class="hint">Sebut tujuan dan tanggalnya, supaya salinan yang bocor tidak bisa dipakai untuk keperluan lain. Tiap file memakai nilainya sendiri, mis. <code>{file}</code> menjadi nama file itu.</p>
+  <p class="hint">Tekan Enter untuk baris baru (maksimal 4 baris). Sebut tujuan dan tanggalnya, supaya salinan yang bocor tidak bisa dipakai untuk keperluan lain. Tiap file memakai nilainya sendiri, mis. <code>{file}</code> menjadi nama file itu.</p>
 
   <fieldset class="seg">
     <legend class="sr-only">Posisi</legend>
