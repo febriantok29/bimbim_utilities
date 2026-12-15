@@ -728,6 +728,7 @@ td, th { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
 .row > div { flex: 1; min-width: 160px; }
 
 canvas { max-width: 100%; background: var(--surface); border: 1px solid var(--border); cursor: crosshair; }
+canvas.checker { background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 
 /* ---------- Result / preview ---------- */
 .result {

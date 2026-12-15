@@ -1001,11 +1001,12 @@ def remove_bg_process():
     try:
         with Image.open(BytesIO(base64.b64decode(payload["data"]))) as opened:
             image = opened.convert("RGBA")
-        extension = payload["format"]
+        # target null = transparent: only PNG keeps the alpha, so it overrides the requested format.
+        target = tuple(payload["target"]) if payload["target"] is not None else None
+        extension = "PNG" if target is None else payload["format"]
         image_format = "PNG" if extension == "PNG" else remove_bg_utils.format_for_extension(extension)
-        target = tuple(payload["target"])
         result = remove_bg_utils.replace_background(image, tuple(payload["source"]), target, int(payload["tolerance"]))
-        data = remove_bg_utils.encode_image(result, image_format, target)
+        data = remove_bg_utils.encode_image(result, image_format, target or (255, 255, 255))
         suffix = ".png" if extension == "PNG" else extension
         return jsonify({
             "data": base64.b64encode(data).decode(),
