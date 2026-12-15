@@ -152,10 +152,20 @@
     }
   });
 
+  // Empty = no limit; otherwise whole KB, at least 10 (the server enforces the same).
+  function maxKb() {
+    const raw = parseFloat($('#arrange-max').value);
+    if (!$('#arrange-max').value.trim()) return null;
+    const kb = Math.round(raw * ($('#arrange-unit').value === 'MB' ? 1024 : 1));
+    if (!(kb >= 10)) throw new Error('Ukuran maksimal minimal 10 KB.');
+    return kb;
+  }
+
   $('#arrange-build').addEventListener('click', async () => {
     const result = $('#arrange-result');
     say('Menyusun PDF…');
     try {
+      const limit = maxKb();
       const res = await fetch(root.dataset.buildUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -165,12 +175,13 @@
           cuts: tiles.flatMap((t, i) => (i > 0 && t.cut ? [i] : [])),
           name: sources[0].name,
           filename: $('#arrange-name').value,
+          max_kb: limit,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Gagal menyusun PDF.');
       showResult(result, data);
-      say('Selesai.');
+      say(data.warnings && data.warnings.length ? 'Selesai, tapi ada file yang belum sekecil batas.' : 'Selesai.');
     } catch (err) {
       say(err.message, true);
     }
@@ -201,7 +212,14 @@
       li.append(row);
       list.append(li);
     }
-    wrap.append(title, list);
+    wrap.append(title);
+    for (const w of data.warnings || []) {
+      const note = document.createElement('p');
+      note.className = 'hint is-error';
+      note.textContent = w;
+      wrap.append(note);
+    }
+    wrap.append(list);
     if (data.zip) {
       const actions = document.createElement('div');
       actions.className = 'result-actions';

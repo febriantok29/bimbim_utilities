@@ -19,6 +19,13 @@
     </div>
     <div id="arrange-grid" class="page-grid arrange-grid"></div>
 
+    <label for="arrange-max">Ukuran maksimal tiap file hasil (opsional)</label>
+    <div class="size-field">
+      <input type="number" id="arrange-max" min="1" step="any" placeholder="mis. 2">
+      <select id="arrange-unit" aria-label="Satuan ukuran"><option value="MB">MB</option><option value="KB">KB</option></select>
+    </div>
+    <p class="hint">Kalau diisi, gambar di dalam PDF dikompres seperlunya sampai muat. Teks dan tampilan halaman tidak diubah.</p>
+
     <label for="arrange-name">Nama file hasil (opsional)</label>
     <input type="text" id="arrange-name" placeholder="Kosongkan untuk nama otomatis">
     <button type="button" id="arrange-build">Simpan hasil</button>

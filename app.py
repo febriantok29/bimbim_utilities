@@ -503,9 +503,16 @@ def pdf_arrange_build():
         base = Path(output_filename(str(payload.get("filename") or ""), f"{stem}_diatur", "pdf")).stem
         out_dir = Path(tmpdir.name) / "out"
         out_dir.mkdir()
-        outputs = pdf_utils.arrange_pages(sources, payload.get("layout", []), payload.get("cuts", []), out_dir, base)
+        max_kb = payload.get("max_kb")
+        if max_kb is not None and (not isinstance(max_kb, int) or isinstance(max_kb, bool) or max_kb < 10):
+            raise ValueError("Ukuran maksimal minimal 10 KB.")
+        too_big: list = []
+        outputs = pdf_utils.arrange_pages(sources, payload.get("layout", []), payload.get("cuts", []), out_dir, base,
+                                          max_kb * 1024 if max_kb else None, too_big)
         zip_result = make_zip(outputs, tmpdir, f"{base}.zip") if len(outputs) > 1 else None
-        return jsonify({"files": as_items(outputs), "zip": zip_result})
+        warnings = [f"{name} masih {human_size(size)}, tidak bisa diperkecil sampai {human_size(max_kb * 1024)} (isinya hampir semua teks atau gambarnya sudah kecil)."
+                    for name, size in too_big]
+        return jsonify({"files": as_items(outputs), "zip": zip_result, "warnings": warnings})
     except (ValueError, TypeError, AttributeError) as e:
         return jsonify({"error": str(e)}), 400
     finally:
