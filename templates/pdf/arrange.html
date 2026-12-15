@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Atur Halaman PDF{% endblock %}
+{% block content %}
+{{ page_head('.PDF', 'Atur Halaman PDF', 'split') }}
+<div id="arrange" data-load-url="{{ url_for('pdf_arrange_load') }}" data-build-url="{{ url_for('pdf_arrange_build') }}">
+  <label for="arrange-file">File PDF (atau gambar)</label>
+  <input type="file" id="arrange-file" accept=".pdf,image/*">
+  <p id="arrange-status" class="hint" role="status"></p>
+
+  <div id="arrange-editor" hidden>
+    <p class="hint">Seret halaman untuk mengurutkan, atau pakai tombol di tiap halaman. Klik sebuah halaman untuk memilihnya: halaman baru akan disisipkan setelahnya (tanpa pilihan: di akhir).</p>
+    <div class="arrange-toolbar">
+      <button type="button" id="arrange-undo">Urungkan</button>
+      <button type="button" id="arrange-reset">Kembalikan awal</button>
+      <button type="button" id="arrange-blank">+ Halaman kosong</button>
+      <button type="button" id="arrange-add-btn">+ Dari file lain</button>
+      <span id="arrange-count" class="hint"></span>
+    </div>
+    <div id="arrange-grid" class="page-grid arrange-grid"></div>
+
+    <label for="arrange-name">Nama file hasil (opsional)</label>
+    <input type="text" id="arrange-name" placeholder="Kosongkan untuk nama otomatis">
+    <button type="button" id="arrange-build">Simpan hasil</button>
+  </div>
+  <div id="arrange-result"></div>
+</div>
+<input type="file" id="arrange-add" accept=".pdf,image/*" data-native hidden>
+<script src="{{ url_for('static', filename='pdf_arrange.js') }}"></script>
+{% endblock %}

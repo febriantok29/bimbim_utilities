@@ -353,6 +353,61 @@ def merge_documents(paths: List[Path], output_path: Path) -> int:
     return count
 
 
+def arrange_pages(sources: List[bytes], layout: List[dict], cuts: List[int], output_dir: Path, base: str) -> List[Path]:
+    """Build PDFs from page tiles. layout items: {"src": i, "page": 1-based, "rot": 0|90|180|270} or {"blank": True}.
+
+    cuts are positions k (1..len(layout)-1) where a new file starts before tile k. Returns the written paths
+    (base.pdf when there are no cuts, else base_1.pdf, base_2.pdf, ...).
+    """
+    import fitz
+
+    if not layout:
+        raise ValueError("Tidak ada halaman untuk disimpan.")
+    docs = []
+    try:
+        for index, data in enumerate(sources):
+            try:
+                doc = fitz.open(stream=data, filetype="pdf")
+            except Exception as e:
+                raise ValueError(f"File ke-{index + 1} bukan PDF yang bisa dibaca.") from e
+            docs.append(doc)
+            if doc.needs_pass:
+                raise ValueError(f"File ke-{index + 1} dikunci dengan password.")
+
+        for tile in layout:
+            if tile.get("blank"):
+                continue
+            src, page = tile.get("src"), tile.get("page")
+            if not isinstance(src, int) or not 0 <= src < len(docs):
+                raise ValueError("Sumber halaman tidak dikenal.")
+            if not isinstance(page, int) or not 1 <= page <= docs[src].page_count:
+                raise ValueError(f"Halaman {page} tidak ada di file ke-{src + 1}.")
+            if tile.get("rot", 0) not in (0, 90, 180, 270):
+                raise ValueError("Sudut putar harus kelipatan 90.")
+        if any(not isinstance(c, int) or not 1 <= c < len(layout) for c in cuts):
+            raise ValueError("Titik pecah harus berada di antara dua halaman.")
+
+        bounds = [0] + sorted(set(cuts)) + [len(layout)]
+        outputs = []
+        for part, (start, end) in enumerate(zip(bounds, bounds[1:]), start=1):
+            out = fitz.open()
+            for tile in layout[start:end]:
+                if tile.get("blank"):
+                    out.new_page(width=A4_PORTRAIT[0], height=A4_PORTRAIT[1])
+                    continue
+                out.insert_pdf(docs[tile["src"]], from_page=tile["page"] - 1, to_page=tile["page"] - 1)
+                added = out[-1]
+                added.set_rotation((added.rotation + tile.get("rot", 0)) % 360)
+            path = output_dir / (f"{base}.pdf" if len(bounds) == 2 else f"{base}_{part}.pdf")
+            out.save(path, garbage=3, deflate=True)
+            out.close()
+            outputs.append(path)
+        return outputs
+    finally:
+        for doc in docs:
+            doc.close()
+
+
 def render_pages(pdf_path: Path, dpi: int = 150):
     """Render every page of a PDF to a PIL image with PyMuPDF (no poppler needed)."""
     import fitz

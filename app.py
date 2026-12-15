@@ -457,6 +457,61 @@ def pdf_split():
     return render_template("pdf/split.html", result={"files": items, "zip": zip_result})
 
 
+@app.route("/pdf-utils/arrange")
+def pdf_arrange():
+    return render_template("pdf/arrange.html")
+
+
+@app.route("/pdf-utils/arrange/load", methods=["POST"])
+def pdf_arrange_load():
+    """One uploaded PDF or image -> its page thumbnails plus a normalised PDF the browser keeps as a source."""
+    from io import BytesIO
+    from flask import jsonify
+
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify({"error": "Pilih file PDF atau gambar."}), 400
+    tmpdir = tempfile.TemporaryDirectory()
+    try:
+        path = Path(tmpdir.name) / ("source" + Path(f.filename).suffix.lower())
+        f.save(path)
+        if path.suffix != ".pdf":
+            converted = Path(tmpdir.name) / "source.pdf"
+            pdf_utils.merge_documents([path], converted)  # an image becomes one A4 page
+            path = converted
+        pages = []
+        for image in pdf_utils.render_pages(path, dpi=60):  # PyMuPDF, so no poppler is needed
+            buf = BytesIO()
+            image.save(buf, "JPEG", quality=70)
+            pages.append({"data_uri": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()})
+        return jsonify({"name": f.filename, "pages": pages, "pdf_b64": base64.b64encode(path.read_bytes()).decode()})
+    except Exception as e:
+        return jsonify({"error": str(e) if isinstance(e, ValueError) else "File tidak bisa dibaca sebagai PDF atau gambar."}), 400
+    finally:
+        tmpdir.cleanup()
+
+
+@app.route("/pdf-utils/arrange/build", methods=["POST"])
+def pdf_arrange_build():
+    from flask import jsonify
+
+    payload = request.get_json(silent=True) or {}
+    tmpdir = tempfile.TemporaryDirectory()
+    try:
+        sources = [base64.b64decode(item) for item in payload.get("sources", [])]
+        stem = Path(str(payload.get("name") or "dokumen")).stem
+        base = Path(output_filename(str(payload.get("filename") or ""), f"{stem}_diatur", "pdf")).stem
+        out_dir = Path(tmpdir.name) / "out"
+        out_dir.mkdir()
+        outputs = pdf_utils.arrange_pages(sources, payload.get("layout", []), payload.get("cuts", []), out_dir, base)
+        zip_result = make_zip(outputs, tmpdir, f"{base}.zip") if len(outputs) > 1 else None
+        return jsonify({"files": as_items(outputs), "zip": zip_result})
+    except (ValueError, TypeError, AttributeError) as e:
+        return jsonify({"error": str(e)}), 400
+    finally:
+        tmpdir.cleanup()
+
+
 @app.route("/pdf-utils/extract", methods=["GET", "POST"])
 def pdf_extract():
     if request.method == "GET":
