@@ -353,6 +353,126 @@ def merge_documents(paths: List[Path], output_path: Path) -> int:
     return count
 
 
+# (scale, JPEG quality) tried in order until the PDF fits; each step starts again from the original bytes.
+SHRINK_STEPS = [(1.0, 80), (1.0, 65), (0.8, 55), (0.65, 45), (0.5, 40), (0.4, 30)]
+
+
+def _recompress_images(doc, scale: float, quality: float) -> None:
+    """Re-encode the images of an open PDF as JPEG (and scale them down); an image is replaced only if it gets smaller."""
+    import fitz
+    from io import BytesIO
+    from PIL import Image
+
+    done = set()
+    for page in doc:
+        for img in page.get_images(full=True):
+            xref, smask = img[0], img[1]
+            if xref in done:
+                continue
+            done.add(xref)
+            try:
+                if smask:
+                    # shortcut: a really transparent image is left alone; one whose mask is fully opaque (common for RGBA PNGs) can lose it
+                    mask = fitz.Pixmap(doc, smask).samples
+                    if mask.count(255) != len(mask):
+                        continue
+                pix = fitz.Pixmap(doc, xref)
+                if pix.alpha or pix.colorspace is None:
+                    continue
+                if pix.colorspace.n not in (1, 3):
+                    pix = fitz.Pixmap(fitz.csRGB, pix)
+                image = Image.frombytes("L" if pix.n == 1 else "RGB", (pix.width, pix.height), pix.samples)
+                if scale < 1:
+                    image = image.resize((max(1, int(image.width * scale)), max(1, int(image.height * scale))), Image.LANCZOS)
+                buf = BytesIO()
+                image.save(buf, "JPEG", quality=quality)
+                if buf.tell() < len(doc.xref_stream_raw(xref)):
+                    page.replace_image(xref, stream=buf.getvalue())
+                    if smask:
+                        doc.xref_set_key(xref, "SMask", "null")
+            except Exception:
+                continue  # an image MuPDF or Pillow cannot decode stays as it is
+
+
+def shrink_pdf(data: bytes, max_bytes: int) -> Tuple[bytes, bool]:
+    """Make a PDF at most max_bytes by recompressing its images, as little as needed. Returns (bytes, reached)."""
+    import fitz
+
+    best = data
+    for scale, quality in [(None, 0)] + SHRINK_STEPS:
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            if scale is not None:
+                _recompress_images(doc, scale, quality)
+            candidate = doc.tobytes(garbage=4, deflate=True, deflate_images=True, deflate_fonts=True)
+        if len(candidate) < len(best):
+            best = candidate
+        if len(best) <= max_bytes:
+            return best, True
+    return best, False
+
+
+def arrange_pages(sources: List[bytes], layout: List[dict], cuts: List[int], output_dir: Path, base: str,
+                  max_bytes: Optional[int] = None, too_big: Optional[list] = None) -> List[Path]:
+    """Build PDFs from page tiles. layout items: {"src": i, "page": 1-based, "rot": 0|90|180|270} or {"blank": True}.
+
+    cuts are positions k (1..len(layout)-1) where a new file starts before tile k. Returns the written paths
+    (base.pdf when there are no cuts, else base_1.pdf, base_2.pdf, ...).
+    max_bytes: every file is shrunk to this size when possible; files that stay larger are appended to too_big as (name, size).
+    """
+    import fitz
+
+    if not layout:
+        raise ValueError("Tidak ada halaman untuk disimpan.")
+    docs = []
+    try:
+        for index, data in enumerate(sources):
+            try:
+                doc = fitz.open(stream=data, filetype="pdf")
+            except Exception as e:
+                raise ValueError(f"File ke-{index + 1} bukan PDF yang bisa dibaca.") from e
+            docs.append(doc)
+            if doc.needs_pass:
+                raise ValueError(f"File ke-{index + 1} dikunci dengan password.")
+
+        for tile in layout:
+            if tile.get("blank"):
+                continue
+            src, page = tile.get("src"), tile.get("page")
+            if not isinstance(src, int) or not 0 <= src < len(docs):
+                raise ValueError("Sumber halaman tidak dikenal.")
+            if not isinstance(page, int) or not 1 <= page <= docs[src].page_count:
+                raise ValueError(f"Halaman {page} tidak ada di file ke-{src + 1}.")
+            if tile.get("rot", 0) not in (0, 90, 180, 270):
+                raise ValueError("Sudut putar harus kelipatan 90.")
+        if any(not isinstance(c, int) or not 1 <= c < len(layout) for c in cuts):
+            raise ValueError("Titik pecah harus berada di antara dua halaman.")
+
+        bounds = [0] + sorted(set(cuts)) + [len(layout)]
+        outputs = []
+        for part, (start, end) in enumerate(zip(bounds, bounds[1:]), start=1):
+            out = fitz.open()
+            for tile in layout[start:end]:
+                if tile.get("blank"):
+                    out.new_page(width=A4_PORTRAIT[0], height=A4_PORTRAIT[1])
+                    continue
+                out.insert_pdf(docs[tile["src"]], from_page=tile["page"] - 1, to_page=tile["page"] - 1)
+                added = out[-1]
+                added.set_rotation((added.rotation + tile.get("rot", 0)) % 360)
+            path = output_dir / (f"{base}.pdf" if len(bounds) == 2 else f"{base}_{part}.pdf")
+            data = out.tobytes(garbage=4, deflate=True)
+            out.close()
+            if max_bytes:
+                data, reached = shrink_pdf(data, max_bytes)
+                if not reached and too_big is not None:
+                    too_big.append((path.name, len(data)))
+            path.write_bytes(data)
+            outputs.append(path)
+        return outputs
+    finally:
+        for doc in docs:
+            doc.close()
+
+
 def render_pages(pdf_path: Path, dpi: int = 150):
     """Render every page of a PDF to a PIL image with PyMuPDF (no poppler needed)."""
     import fitz

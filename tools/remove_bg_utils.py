@@ -5,16 +5,20 @@ import webbrowser
 from io import BytesIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Optional
 
 from PIL import Image
 
 Color = tuple[int, int, int]
 
 
-def replace_background(image: Image.Image, source: Color, target: Color, tolerance: int) -> Image.Image:
+def replace_background(image: Image.Image, source: Color, target: Optional[Color], tolerance: int) -> Image.Image:
+    """Swap pixels close to `source` for `target`; target None makes them transparent (RGB kept, alpha 0)."""
     rgba = image.convert("RGBA")
     pixels = [
-        (*target, alpha) if max(abs(red - source[0]), abs(green - source[1]), abs(blue - source[2])) <= tolerance else (red, green, blue, alpha)
+        ((red, green, blue, 0) if target is None else (*target, alpha))
+        if max(abs(red - source[0]), abs(green - source[1]), abs(blue - source[2])) <= tolerance
+        else (red, green, blue, alpha)
         for red, green, blue, alpha in rgba.getdata()
     ]
     result = Image.new("RGBA", rgba.size)

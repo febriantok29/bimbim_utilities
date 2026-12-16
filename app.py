@@ -457,6 +457,68 @@ def pdf_split():
     return render_template("pdf/split.html", result={"files": items, "zip": zip_result})
 
 
+@app.route("/pdf-utils/arrange")
+def pdf_arrange():
+    return render_template("pdf/arrange.html")
+
+
+@app.route("/pdf-utils/arrange/load", methods=["POST"])
+def pdf_arrange_load():
+    """One uploaded PDF or image -> its page thumbnails plus a normalised PDF the browser keeps as a source."""
+    from io import BytesIO
+    from flask import jsonify
+
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return jsonify({"error": "Pilih file PDF atau gambar."}), 400
+    tmpdir = tempfile.TemporaryDirectory()
+    try:
+        path = Path(tmpdir.name) / ("source" + Path(f.filename).suffix.lower())
+        f.save(path)
+        if path.suffix != ".pdf":
+            converted = Path(tmpdir.name) / "source.pdf"
+            pdf_utils.merge_documents([path], converted)  # an image becomes one A4 page
+            path = converted
+        pages = []
+        for image in pdf_utils.render_pages(path, dpi=60):  # PyMuPDF, so no poppler is needed
+            buf = BytesIO()
+            image.save(buf, "JPEG", quality=70)
+            pages.append({"data_uri": "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()})
+        return jsonify({"name": f.filename, "pages": pages, "pdf_b64": base64.b64encode(path.read_bytes()).decode()})
+    except Exception as e:
+        return jsonify({"error": str(e) if isinstance(e, ValueError) else "File tidak bisa dibaca sebagai PDF atau gambar."}), 400
+    finally:
+        tmpdir.cleanup()
+
+
+@app.route("/pdf-utils/arrange/build", methods=["POST"])
+def pdf_arrange_build():
+    from flask import jsonify
+
+    payload = request.get_json(silent=True) or {}
+    tmpdir = tempfile.TemporaryDirectory()
+    try:
+        sources = [base64.b64decode(item) for item in payload.get("sources", [])]
+        stem = Path(str(payload.get("name") or "dokumen")).stem
+        base = Path(output_filename(str(payload.get("filename") or ""), f"{stem}_diatur", "pdf")).stem
+        out_dir = Path(tmpdir.name) / "out"
+        out_dir.mkdir()
+        max_kb = payload.get("max_kb")
+        if max_kb is not None and (not isinstance(max_kb, int) or isinstance(max_kb, bool) or max_kb < 10):
+            raise ValueError("Ukuran maksimal minimal 10 KB.")
+        too_big: list = []
+        outputs = pdf_utils.arrange_pages(sources, payload.get("layout", []), payload.get("cuts", []), out_dir, base,
+                                          max_kb * 1024 if max_kb else None, too_big)
+        zip_result = make_zip(outputs, tmpdir, f"{base}.zip") if len(outputs) > 1 else None
+        warnings = [f"{name} masih {human_size(size)}, tidak bisa diperkecil sampai {human_size(max_kb * 1024)} (isinya hampir semua teks atau gambarnya sudah kecil)."
+                    for name, size in too_big]
+        return jsonify({"files": as_items(outputs), "zip": zip_result, "warnings": warnings})
+    except (ValueError, TypeError, AttributeError) as e:
+        return jsonify({"error": str(e)}), 400
+    finally:
+        tmpdir.cleanup()
+
+
 @app.route("/pdf-utils/extract", methods=["GET", "POST"])
 def pdf_extract():
     if request.method == "GET":
@@ -1001,11 +1063,12 @@ def remove_bg_process():
     try:
         with Image.open(BytesIO(base64.b64decode(payload["data"]))) as opened:
             image = opened.convert("RGBA")
-        extension = payload["format"]
+        # target null = transparent: only PNG keeps the alpha, so it overrides the requested format.
+        target = tuple(payload["target"]) if payload["target"] is not None else None
+        extension = "PNG" if target is None else payload["format"]
         image_format = "PNG" if extension == "PNG" else remove_bg_utils.format_for_extension(extension)
-        target = tuple(payload["target"])
         result = remove_bg_utils.replace_background(image, tuple(payload["source"]), target, int(payload["tolerance"]))
-        data = remove_bg_utils.encode_image(result, image_format, target)
+        data = remove_bg_utils.encode_image(result, image_format, target or (255, 255, 255))
         suffix = ".png" if extension == "PNG" else extension
         return jsonify({
             "data": base64.b64encode(data).decode(),
