@@ -13,5 +13,6 @@ export default defineConfig({
     proxy: { '^/(?!next/)': { target: flask, changeOrigin: false, xfwd: false, headers: { Host: 'localhost:5173' } } },
   },
   build: { chunkSizeWarningLimit: 700 },
-  test: { environment: 'jsdom', include: ['src/**/*.spec.ts'], restoreMocks: true },
+  test: { environment: 'jsdom', include: ['src/**/*.spec.ts'],
+    setupFiles: ['src/__tests__/setup.ts'], restoreMocks: true },
 })

@@ -4,19 +4,21 @@ import { Menu, Moon, Search, Settings, Sun } from '@lucide/vue'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSettings } from '../stores/settings'
+import { useTools } from '../stores/tools'
 import { useUi } from '../stores/ui'
 import { resolveDark } from '../theme'
 
 const ui = useUi()
 const settings = useSettings()
 const route = useRoute()
+const tools = useTools()
 const narrow = useMediaQuery('(max-width: 900px)')
 const systemDark = useMediaQuery('(prefers-color-scheme: dark)')
 
 const dark = computed(() => resolveDark(settings.mode, systemDark.value))
 // one click flips what you see now; the choice is then explicit (light or dark), not "system"
 const flip = () => (settings.mode = dark.value ? 'light' : 'dark')
-const title = computed(() => String(route.meta.title ?? ''))
+const title = computed(() => (route.name === 'tool' ? tools.byKey[String(route.params.key)]?.title : undefined) ?? String(route.meta.title ?? ''))
 </script>
 
 <template>

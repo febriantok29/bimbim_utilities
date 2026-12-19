@@ -1,17 +1,23 @@
 <script setup lang="ts">
 import { ArrowUpRight } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import ToolIcon from '../components/ToolIcon.vue'
+import { toolPages } from '../tools/registry'
 import { useTools } from '../stores/tools'
 
 const route = useRoute()
 const tools = useTools()
 const tool = computed(() => tools.byKey[String(route.params.key)])
+const page = computed(() => {
+  const load = toolPages[String(route.params.key)]
+  return load ? defineAsyncComponent(load) : null
+})
 </script>
 
 <template>
-  <div v-if="tool" class="tool-page">
+  <component :is="page" v-if="page" />
+  <div v-else-if="tool" class="tool-page">
     <div class="tool-head">
       <span class="card-icon big"><ToolIcon :name="tool.icon" :size="28" /></span>
       <div>

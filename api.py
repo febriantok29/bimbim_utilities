@@ -7,13 +7,33 @@ from flask import Blueprint, Response, jsonify, request, send_file, send_from_di
 
 import registry
 from tools import result_store
+from tools.naming import human_size
 
 api_bp = Blueprint("api", __name__)
 
 DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 
 # Tool keys whose page exists in the new UI (route /next/tools/<key>). Empty until tools are migrated one by one.
-SPA_TOOLS: set = set()
+SPA_TOOLS: set = {"pdf-compress"}
+
+
+def error(message: str, status: int = 400):
+    """Every API failure has this shape; the frontend shows `error` as is."""
+    return jsonify({"error": message}), status
+
+
+def store_file(data: bytes, name: str, mime: str) -> dict:
+    """Keep a generated file in the result store and describe it for the frontend."""
+    rid = result_store.put(data, name, mime)
+    return {
+        "id": rid,
+        "name": name,
+        "size": len(data),
+        "sizeLabel": human_size(len(data)),
+        "mime": mime,
+        "url": url_for("api.result_get", result_id=rid),
+        "downloadUrl": url_for("api.result_get", result_id=rid, download=1),
+    }
 
 
 def _tool_json(tool: dict, category: dict) -> dict:

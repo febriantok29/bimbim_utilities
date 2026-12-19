@@ -15,7 +15,9 @@ from pathlib import Path
 from flask import Flask, Response, flash, redirect, render_template, request, url_for
 
 import api
+import api_pdf
 import registry
+from tools.naming import human_size, output_filename, safe_filename
 from tools import (
     app_release,
     brew_update,
@@ -36,6 +38,7 @@ from tools import (
 
 app = Flask(__name__)
 app.register_blueprint(api.api_bp)
+app.register_blueprint(api_pdf.api_pdf_bp)
 app.secret_key = "bimbim-utilities-dev"
 
 
@@ -96,13 +99,6 @@ def render_page_thumbnails(pdf_path: Path, tmpdir: tempfile.TemporaryDirectory, 
     return [{"page": i, "data_uri": to_data_uri(p)} for i, p in enumerate(outputs, start=1)]
 
 
-def human_size(n: int) -> str:
-    for unit in ("B", "KB", "MB", "GB"):
-        if n < 1024:
-            return f"{n:.0f}{unit}"
-        n /= 1024
-    return f"{n:.0f}TB"
-
 
 def form_int(name: str, minimum: int, maximum: int | None, label: str) -> int | None:
     """Optional numeric form field: empty -> None, invalid -> ValueError carrying a message for flash."""
@@ -121,18 +117,6 @@ def parse_int_list(raw: str) -> list[int]:
 def slugify(text: str, max_len: int = 30) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.strip()).strip("-").lower()
     return (slug or "item")[:max_len]
-
-
-def safe_filename(name: str) -> str:
-    return re.sub(r'[\\/:*?"<>|]', "", name).strip() or "file"
-
-
-def output_filename(custom_name: str, default_base: str, ext: str) -> str:
-    if custom_name and custom_name.strip():
-        name = safe_filename(custom_name.strip())
-        return name if name.lower().endswith(f".{ext.lower()}") else f"{name}.{ext}"
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    return f"{default_base}_{stamp}.{ext}"
 
 
 @app.route("/")
