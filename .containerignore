@@ -10,3 +10,4 @@ graphify-out
 casn_offline
 node_modules
 frontend/node_modules
+frontend/dist
