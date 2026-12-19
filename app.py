@@ -457,6 +457,53 @@ def pdf_split():
     return render_template("pdf/split.html", result={"files": items, "zip": zip_result})
 
 
+@app.route("/pdf-utils/compress", methods=["GET", "POST"])
+def pdf_compress():
+    if request.method == "GET":
+        return render_template("pdf/compress.html")
+
+    f = request.files.get("pdf")
+    if not f or not f.filename:
+        flash("Pilih file PDF.")
+        return redirect(url_for("pdf_compress"))
+
+    mode = request.form.get("mode", "max")
+    max_bytes = None
+    if mode == "max":
+        try:
+            value = float(request.form.get("max_value", "").replace(",", "."))
+        except ValueError:
+            flash("Isi ukuran maksimal dengan angka.")
+            return redirect(url_for("pdf_compress"))
+        max_bytes = round(value * (1024 * 1024 if request.form.get("max_unit") == "MB" else 1024))
+        if max_bytes < 10 * 1024:
+            flash("Ukuran maksimal minimal 10 KB.")
+            return redirect(url_for("pdf_compress"))
+
+    data = f.read()
+    try:
+        compressed, reached = pdf_utils.compress_pdf(data, mode, max_bytes)
+    except ValueError as e:
+        flash(str(e))
+        return redirect(url_for("pdf_compress"))
+
+    tmpdir = tempfile.TemporaryDirectory()
+    out_path = Path(tmpdir.name) / "compressed.pdf"
+    out_path.write_bytes(compressed)
+    saved = round(100 * (1 - len(compressed) / len(data))) if data else 0
+    result = {
+        "data_uri": to_data_uri(out_path),
+        "filename": output_filename(request.form.get("filename", ""), f"{Path(f.filename).stem}_kompres", "pdf"),
+        "before": human_size(len(data)),
+        "after": human_size(len(compressed)),
+        "saved": saved,
+        "warning": None if reached else f"Belum sampai {human_size(max_bytes)}: isinya hampir semua teks atau gambarnya sudah kecil, jadi ini yang paling kecil yang bisa dicapai.",
+        "unchanged": len(compressed) >= len(data),
+    }
+    tmpdir.cleanup()
+    return render_template("pdf/compress.html", result=result)
+
+
 @app.route("/pdf-utils/arrange")
 def pdf_arrange():
     return render_template("pdf/arrange.html")

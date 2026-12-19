@@ -978,3 +978,4 @@ video { max-width: 100%; border: 1px solid var(--border); border-radius: 4px; ba
 .size-field { display: flex; gap: 8px; }
 .size-field input { flex: 1; min-width: 0; }
 .size-field select { width: auto; }
+#max-box { margin-top: 14px; }
