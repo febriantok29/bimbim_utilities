@@ -138,6 +138,15 @@ def cross_listed(category_key: str) -> list[dict]:
     return [t for t in all_tools() if category_key in t["also_in"]]
 
 
+# Tools that run commands on the Mac itself (Keychain, Xcode, brew, host folders). In the container they are
+# forwarded to the host agent (host_agent.py) instead of running there.
+HOST_TOOL_KEYS = ("flutter", "brew", "release")
+
+
+def host_endpoints() -> set[str]:
+    return {e for t in all_tools() if t["key"] in HOST_TOOL_KEYS for e in t["endpoints"]}
+
+
 def active_tool(endpoint: str | None, args) -> dict | None:
     """The tool matching the current page; those with params (e.g. ?mode=compress) are checked first."""
     if not endpoint:

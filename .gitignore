@@ -58,3 +58,6 @@ graphify-out/
 
 # Cache lokal (pengaturan dan riwayat Build & Deploy)
 cache/
+
+# container runtime state (agent token, pid, logs)
+.run/
