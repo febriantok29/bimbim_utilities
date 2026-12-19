@@ -63,6 +63,8 @@ CATEGORIES = [
                   "rotate putar orientasi pdf", group="Struktur"),
             _tool("pdf-delete", "pdf_delete", "delete", "Hapus Halaman", "Buang halaman tertentu dari PDF.", "trash",
                   "delete hapus buang halaman pdf", group="Struktur"),
+            _tool("pdf-compress", "pdf_compress", "kb", "Kompres PDF", "Kecilkan ukuran PDF sampai batas KB/MB tertentu, atau pilih tingkat ringan sampai kuat.", "compress",
+                  "kompres compress kecilkan perkecil ukuran kb mb pdf email upload", group="Konversi"),
             _tool("images-to-pdf", "pdf_images_to_pdf", "img→pdf", "Gambar ke PDF", "Gabung beberapa gambar jadi satu PDF, bisa dibatasi ukuran.", "images-to-pdf",
                   "gambar foto jpg png bmp jadi pdf kompres kb", group="Konversi", also_in=["gambar"]),
             _tool("markdown-to-pdf", "pdf_markdown_to_pdf", "md→pdf", "Markdown ke PDF", "Ubah teks Markdown atau file .md jadi PDF.", "pdf",

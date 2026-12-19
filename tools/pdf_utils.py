@@ -411,6 +411,36 @@ def shrink_pdf(data: bytes, max_bytes: int) -> Tuple[bytes, bool]:
     return best, False
 
 
+# One fixed (scale, JPEG quality) step per preset, used when no target size is given.
+COMPRESS_LEVELS = {"ringan": (1.0, 80), "sedang": (0.8, 55), "kuat": (0.5, 40)}
+
+
+def compress_pdf(data: bytes, level: Optional[str] = None, max_bytes: Optional[int] = None) -> Tuple[bytes, bool]:
+    """Compress a PDF by recompressing its images. With max_bytes the smallest sufficient step is used,
+    otherwise the preset `level`. Never returns more bytes than it was given. Returns (bytes, reached);
+    reached is False only when max_bytes could not be met."""
+    import fitz
+
+    try:
+        with fitz.open(stream=data, filetype="pdf") as doc:
+            if doc.needs_pass:
+                raise ValueError("PDF ini dikunci dengan password.")
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError("File ini bukan PDF yang bisa dibaca.") from e
+
+    if max_bytes:
+        return shrink_pdf(data, max_bytes)
+    if level not in COMPRESS_LEVELS:
+        raise ValueError("Tingkat kompresi tidak dikenal.")
+    scale, quality = COMPRESS_LEVELS[level]
+    with fitz.open(stream=data, filetype="pdf") as doc:
+        _recompress_images(doc, scale, quality)
+        out = doc.tobytes(garbage=4, deflate=True, deflate_images=True, deflate_fonts=True)
+    return (out if len(out) < len(data) else data), True
+
+
 def arrange_pages(sources: List[bytes], layout: List[dict], cuts: List[int], output_dir: Path, base: str,
                   max_bytes: Optional[int] = None, too_big: Optional[list] = None) -> List[Path]:
     """Build PDFs from page tiles. layout items: {"src": i, "page": 1-based, "rot": 0|90|180|270} or {"blank": True}.

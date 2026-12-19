@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Kompres PDF{% endblock %}
+{% block content %}
+{{ page_head('.KB', 'Kompres PDF', 'compress') }}
+<form method="post" data-skeleton="files" enctype="multipart/form-data">
+  <label>File PDF</label>
+  <input type="file" name="pdf" accept=".pdf" required>
+
+  <label for="mode">Cara mengecilkan</label>
+  <select id="mode" name="mode">
+    <option value="max">Sampai ukuran maksimal tertentu</option>
+    <option value="ringan">Ringan (kualitas gambar tetap bagus)</option>
+    <option value="sedang">Sedang</option>
+    <option value="kuat">Kuat (gambar lebih buram, file paling kecil)</option>
+  </select>
+
+  <div id="max-box">
+    <label for="max_value">Ukuran maksimal</label>
+    <div class="size-field">
+      <input type="number" id="max_value" name="max_value" min="1" step="any" placeholder="mis. 2" value="2">
+      <select name="max_unit" aria-label="Satuan ukuran"><option value="MB">MB</option><option value="KB">KB</option></select>
+    </div>
+  </div>
+  <p class="hint">Yang dikompres hanya gambar di dalam PDF, jadi hasil scan paling terbantu. Teks dan tampilan halaman tidak diubah.</p>
+
+  <label for="filename">Nama file hasil (opsional)</label>
+  <input type="text" id="filename" name="filename" placeholder="Kosongkan untuk nama otomatis">
+
+  <button type="submit">Kompres PDF</button>
+</form>
+<script>
+  (() => {
+    const mode = document.getElementById('mode'), box = document.getElementById('max-box'), value = document.getElementById('max_value');
+    const sync = () => { const on = mode.value === 'max'; box.hidden = !on; value.required = on; };
+    mode.addEventListener('change', sync);
+    sync();
+  })();
+</script>
+
+{% if result %}
+<div class="result">
+  <h2>Hasil</h2>
+  <p><strong>{{ result.before }}</strong> → <strong>{{ result.after }}</strong>
+    {% if result.unchanged %}(tidak ada yang bisa dikecilkan){% else %}(hemat {{ result.saved }}%){% endif %}</p>
+  {% if result.warning %}<p class="hint is-error">{{ result.warning }}</p>{% endif %}
+  <iframe class="pdf-frame" src="{{ result.data_uri }}"></iframe>
+  <div class="result-actions">
+    <a class="btn-download" href="{{ result.data_uri }}" target="_blank">Buka di tab baru</a>
+    <a class="btn-download" href="{{ result.data_uri }}" download="{{ result.filename }}">Download PDF</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
