@@ -1,0 +1,12 @@
+.git
+.venv
+.run
+__pycache__
+*.pyc
+tests
+backup
+cache
+graphify-out
+casn_offline
+node_modules
+frontend/node_modules

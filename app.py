@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import base64
+import hmac
 import ipaddress
 import mimetypes
+import os
 import re
 import shutil
 import tempfile
@@ -1544,10 +1546,51 @@ def _brew_local_only():
         local = (ip.ipv4_mapped or ip).is_loopback if ip.version == 6 else ip.is_loopback
     except ValueError:
         local = False
+    # In the container every request arrives from the VM gateway, so the address cannot tell local from remote there;
+    # the guarantee is then the compose port bound to 127.0.0.1, and the Host/Origin checks below still apply.
+    local = local or os.environ.get("BIMBIM_CONTAINER") == "1"
     host = urlsplit("//" + request.host).hostname
     origin = request.headers.get("Origin")
     if not local or host not in ("localhost", "127.0.0.1", "::1") or (origin and urlsplit(origin).netloc != request.host):
         return Response("Hanya bisa dari komputer ini.", status=403)
+
+
+@app.before_request
+def _host_agent_guard():
+    """Only active in host_agent.py (app.config["HOST_AGENT"]): host tools only, and only with the per-start token."""
+    if not app.config.get("HOST_AGENT"):
+        return None
+    if request.endpoint not in registry.host_endpoints():
+        return Response("Bukan tool host.", status=404)
+    token = os.environ.get("HOST_AGENT_TOKEN", "")
+    if not token or not hmac.compare_digest(request.headers.get("X-Bimbim-Token", ""), token):
+        return Response("Token agen salah.", status=403)
+    return None
+
+
+@app.before_request
+def _forward_host_tools():
+    """In the container, the tools that need the Mac are answered by the host agent (host_agent.py), not here."""
+    agent_url = os.environ.get("HOST_AGENT_URL")
+    if not agent_url or request.endpoint not in registry.host_endpoints():
+        return None
+    import requests
+
+    port = urlsplit(agent_url).port
+    headers = {"X-Bimbim-Token": os.environ.get("HOST_AGENT_TOKEN", ""), "Host": f"127.0.0.1:{port}"}
+    if request.headers.get("Content-Type"):
+        headers["Content-Type"] = request.headers["Content-Type"]
+    if request.headers.get("Origin"):
+        headers["Origin"] = f"http://127.0.0.1:{port}"  # the agent compares Origin with its own Host
+    try:
+        reply = requests.request(request.method, agent_url.rstrip("/") + request.full_path.rstrip("?"), data=request.get_data(),
+                                 headers=headers, timeout=(3, 900), allow_redirects=False)
+    except requests.RequestException:
+        return Response("Agen host tidak menjawab. Tool ini butuh agen di Mac Anda: jalankan ./start.sh --host-tools.", status=503)
+    out = Response(reply.content, status=reply.status_code, content_type=reply.headers.get("Content-Type", "text/html"))
+    if reply.headers.get("Location"):
+        out.headers["Location"] = reply.headers["Location"]
+    return out
 
 
 @app.route("/brew")
