@@ -3,7 +3,7 @@ import { Download, ExternalLink } from '@lucide/vue'
 import Message from 'primevue/message'
 import type { StoredFile } from '../lib/files'
 
-defineProps<{ files: StoredFile[]; warning?: string | null }>()
+defineProps<{ files: StoredFile[]; zip?: StoredFile | null; warning?: string | null }>()
 const isImage = (f: StoredFile) => f.mime.startsWith('image/')
 </script>
 
@@ -12,9 +12,13 @@ const isImage = (f: StoredFile) => f.mime.startsWith('image/')
     <h3 class="result-title">Hasil</h3>
     <p v-if="$slots.default" class="result-summary"><slot /></p>
     <Message v-if="warning" severity="warn" :closable="false" class="result-warning">{{ warning }}</Message>
-    <div v-for="f in files" :key="f.id" class="result-file">
-      <iframe v-if="f.mime === 'application/pdf'" class="preview-frame" :src="f.url" :title="`Pratinjau ${f.name}`" />
-      <img v-else-if="isImage(f)" class="preview-img" :src="f.url" :alt="`Pratinjau ${f.name}`" />
+    <div v-if="zip" class="result-actions">
+      <a class="btn primary" :href="zip.downloadUrl" :download="zip.name"><Download :size="15" /> Unduh semua (ZIP, {{ zip.sizeLabel }})</a>
+      <span class="file-size">{{ files.length }} file</span>
+    </div>
+    <div v-for="f in files" :key="f.id" class="result-file" :class="{ compact: files.length > 1 }">
+      <iframe v-if="files.length === 1 && f.mime === 'application/pdf'" class="preview-frame" :src="f.url" :title="`Pratinjau ${f.name}`" />
+      <img v-else-if="files.length === 1 && isImage(f)" class="preview-img" :src="f.url" :alt="`Pratinjau ${f.name}`" />
       <div class="result-actions">
         <span class="file-name">{{ f.name }} <span class="file-size">{{ f.sizeLabel }}</span></span>
         <a class="btn" :href="f.url" target="_blank" rel="noopener"><ExternalLink :size="15" /> Buka di tab baru</a>

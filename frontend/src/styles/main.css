@@ -246,3 +246,23 @@ button { font: inherit; color: inherit; }
 .btn:hover { border-color: var(--muted); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.08); }
+
+/* ---------- page grid, selection, merge/split extras ---------- */
+.tool-form.wide { max-width: 980px; }
+.field.narrow { max-width: 360px; }
+.inline-fields { display: flex; gap: 16px; flex-wrap: wrap; }
+.field-error { color: #d13438; font-size: 0.82rem; }
+.grid-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grid-count { margin-left: auto; font-size: 0.85rem; color: var(--muted); }
+.page-select { display: flex; flex-direction: column; gap: 14px; }
+.page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
+.page-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 8px 6px; border: 1.5px solid var(--line); border-radius: var(--radius); background: var(--panel); cursor: pointer; transition: border-color 0.15s; }
+.page-card:hover { border-color: var(--muted); }
+.page-card.on, .page-card.turned { border-color: var(--accent); background: var(--accent-soft); }
+.thumb { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; background: #fff; border-radius: 4px; }
+.thumb img { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.2s ease; }
+.page-no { font-size: 0.8rem; color: var(--muted); }
+.page-badge { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; gap: 3px; min-width: 20px; height: 20px; padding: 0 5px; justify-content: center; border-radius: 99px; background: var(--accent); color: #fff; font-size: 0.7rem; font-weight: 600; }
+.icon-btn:disabled { opacity: 0.3; cursor: default; }
+.result-file.compact { flex-direction: row; }
+.result-file.compact .result-actions { width: 100%; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }

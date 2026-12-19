@@ -4,6 +4,7 @@ import PrimeVue from 'primevue/config'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useToolRun } from '../composables/useToolRun'
 import { formatBytes, matchesAccept } from '../lib/files'
+import { formatRanges, parseRanges } from '../lib/pages'
 import { ApiError } from '../lib/http'
 import * as http from '../lib/http'
 import PdfCompress from '../tools/PdfCompress.vue'
@@ -88,5 +89,23 @@ describe('PdfCompress page', () => {
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(w.find('[role=alert]').text()).toContain('bukan PDF')
+  })
+})
+
+
+describe('pages', () => {
+  it('parses ranges into sorted unique pages', () => {
+    expect(parseRanges('5, 1-3 3', 9)).toEqual({ pages: [1, 2, 3, 5], error: '' })
+    expect(parseRanges('', 9).pages).toEqual([])
+  })
+  it('explains what is wrong', () => {
+    expect(parseRanges('a', 9).error).toContain('bukan nomor halaman')
+    expect(parseRanges('4-2', 9).error).toContain('terbalik')
+    expect(parseRanges('0', 9).error).toContain('antara 1 dan 9')
+    expect(parseRanges('10', 9).error).toContain('antara 1 dan 9')
+  })
+  it('formats pages back into ranges', () => {
+    expect(formatRanges([5, 1, 2, 3, 7, 8])).toBe('1-3, 5, 7-8')
+    expect(formatRanges([])).toBe('')
   })
 })

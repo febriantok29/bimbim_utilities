@@ -1517,7 +1517,7 @@ def flutter_cache_cleanup_register_status():
 LOCAL_ONLY_ENDPOINTS = (
     "brew_page", "brew_run", "brew_status",
     "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
-    "api.result_get", "api.result_delete",  # generated files, possibly personal documents
+    "api.result_get", "api.result_delete", "api_pdf.thumb",  # generated files and page previews, possibly personal documents
     "watermark_page",  # ID photos: they may only be sent to this machine, never to a remote host
 )
 
