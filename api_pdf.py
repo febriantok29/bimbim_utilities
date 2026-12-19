@@ -284,3 +284,164 @@ def merge():
             })
         except ValueError as e:
             raise Problem(str(e)) from e
+
+
+def _unique_names(names):
+    """Same-named uploads must not overwrite each other: the second a.png becomes a-2.png."""
+    seen: dict = {}
+    out = []
+    for name in names:
+        seen[name] = seen.get(name, 0) + 1
+        n = seen[name]
+        out.append(name if n == 1 else f"{Path(name).stem}-{n}{Path(name).suffix}")
+    return out
+
+
+@api_pdf_bp.post("/images-to-pdf")
+def images_to_pdf():
+    files = [f for f in request.files.getlist("images") if f.filename]
+    if not files:
+        raise Problem("Pilih minimal 1 gambar.")
+    raw_kb = request.form.get("max_kb", "").strip()
+    if raw_kb and (not raw_kb.isdigit() or int(raw_kb) < 10):
+        raise Problem("Ukuran maks harus angka minimal 10 KB.")
+    with _workdir() as d:
+        paths = []
+        for f, name in zip(files, _unique_names([safe_filename(Path(f.filename).name) for f in files])):
+            p = d / name
+            f.save(p)
+            paths.append(p)
+        out = d / "images.pdf"
+        try:
+            pdf_utils.images_to_pdf(paths, out, int(raw_kb) if raw_kb else None)
+        except OSError as e:  # PIL.UnidentifiedImageError is an OSError
+            raise Problem("Salah satu file bukan gambar yang bisa dibaca.") from e
+        data = out.read_bytes()
+    result = _pdf_result(data, f"{Path(files[0].filename).stem}_ke-pdf")
+    result["pages"] = len(files)
+    if raw_kb:
+        result["warning"] = None if len(data) <= int(raw_kb) * 1024 else f"Belum sampai {raw_kb}KB: ini yang paling kecil yang bisa dicapai."
+    return jsonify(result)
+
+
+@api_pdf_bp.post("/to-images")
+def to_images():
+    files = [f for f in request.files.getlist("pdfs") if f.filename]
+    if not files:
+        raise Problem("Pilih minimal 1 file PDF.")
+    fmt = request.form.get("fmt", "PNG").upper()
+    if fmt not in ("PNG", "JPEG", "TIFF"):
+        raise Problem("Format gambar tidak dikenal.")
+    raw_dpi = request.form.get("dpi", "").strip() or "150"
+    if not raw_dpi.isdigit() or not 50 <= int(raw_dpi) <= 600:
+        raise Problem("DPI harus angka 50-600.")
+    dpi = int(raw_dpi)
+    ext, mime = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"), "TIFF": ("tiff", "image/tiff")}[fmt]
+
+    with _workdir() as d:
+        outs = []
+        for f, name in zip(files, _unique_names([safe_filename(Path(f.filename).name) for f in files])):
+            data = f.read()
+            _page_count(data)
+            src = d / name
+            src.write_bytes(data)
+            for n, img in enumerate(pdf_utils.render_pages(src, dpi), start=1):
+                out = d / f"{src.stem}_page{n:03d}.{ext}"
+                img.save(out, fmt)
+                outs.append(out)
+        base = f"{Path(files[0].filename).stem}_pages" if len(files) == 1 else "pdf_pages"
+        return jsonify({
+            "files": [store_file(o.read_bytes(), o.name, mime) for o in outs],
+            "zip": _zip_of(outs, output_filename(request.form.get("filename", ""), base, "zip")),
+        })
+
+
+TEXT_PREVIEW_LIMIT = 200_000
+
+
+@api_pdf_bp.post("/text")
+def text():
+    data, stem = _read_pdf()
+    _page_count(data)
+    with _workdir() as d:
+        src, out = d / "source.pdf", d / "text.txt"
+        src.write_bytes(data)
+        full = pdf_utils.extract_text(src, out)
+        stored = store_file(out.read_bytes(), output_filename(request.form.get("filename", ""), stem, "txt"), "text/plain")
+    return jsonify({
+        "files": [stored],
+        "text": full[:TEXT_PREVIEW_LIMIT],
+        "truncated": len(full) > TEXT_PREVIEW_LIMIT,
+        "empty": not full.strip(),
+    })
+
+
+def _pdf_date(raw) -> str:
+    """'D:20240131093000+07'00'' -> '2024-01-31 09:30'; anything else is shown as it is."""
+    import re
+
+    m = re.match(r"D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?", str(raw or ""))
+    if not m:
+        return str(raw or "")
+    y, mo, dd, hh, mi = m.groups()
+    return f"{y}-{mo}-{dd}" + (f" {hh}:{mi or '00'}" if hh else "")
+
+
+@api_pdf_bp.post("/info")
+def info():
+    data, stem = _read_pdf()
+    total = _page_count(data)
+    with _workdir() as d:
+        src = d / "source.pdf"
+        src.write_bytes(data)
+        meta = pdf_utils.pdf_info(src)
+    sizes: dict = {}
+    for w, h in meta["page_sizes"]:
+        key = (round(w * 25.4 / 72), round(h * 25.4 / 72))  # points -> mm
+        sizes[key] = sizes.get(key, 0) + 1
+    return jsonify({
+        "name": request.files["pdf"].filename if "pdf" in request.files else f"{stem}.pdf",
+        "sizeLabel": human_size(len(data)),
+        "pages": total,
+        "title": str(meta["title"] or ""),
+        "author": str(meta["author"] or ""),
+        "subject": str(meta["subject"] or ""),
+        "creator": str(meta["creator"] or ""),
+        "producer": str(meta["producer"] or ""),
+        "created": _pdf_date(meta["creation_date"]),
+        "modified": _pdf_date(meta["modification_date"]),
+        "pageSizes": [{"widthMm": w, "heightMm": h, "count": c} for (w, h), c in sizes.items()],
+    })
+
+
+@api_pdf_bp.post("/markdown")
+def markdown():
+    sources = []
+    text_in = request.form.get("text", "").strip()
+    if text_in:
+        sources.append(("markdown", text_in))
+    for f in request.files.getlist("files"):
+        if f.filename:
+            sources.append((Path(f.filename).stem, f.read().decode("utf-8", errors="replace")))
+    if not sources:
+        raise Problem("Isi teks atau pilih minimal 1 file .md.")
+    custom = request.form.get("filename", "")
+    with _workdir() as d:
+        outs = []
+        seen: dict = {}
+        try:
+            for stem, md in sources:
+                stem = safe_filename(stem)
+                seen[stem] = seen.get(stem, 0) + 1
+                out = d / (f"{stem}.pdf" if seen[stem] == 1 else f"{stem}-{seen[stem]}.pdf")
+                pdf_utils.markdown_to_pdf(md, out)
+                outs.append(out)
+        except RuntimeError as e:
+            raise Problem(str(e)) from e
+        if len(outs) == 1:
+            name = output_filename(custom, f"{sources[0][0]}_ke-pdf", "pdf")
+            return jsonify({"files": [store_file(outs[0].read_bytes(), name, "application/pdf")]})
+        return jsonify({
+            "files": [store_file(o.read_bytes(), o.name, "application/pdf") for o in outs],
+            "zip": _zip_of(outs, output_filename(custom, "markdown_ke-pdf", "zip")),
+        })

@@ -8,4 +8,9 @@ export const toolPages: Record<string, () => Promise<{ default: Component }>> = 
   'pdf-extract': () => import('./PdfExtract.vue'),
   'pdf-rotate': () => import('./PdfRotate.vue'),
   'pdf-delete': () => import('./PdfDelete.vue'),
+  'images-to-pdf': () => import('./PdfImagesToPdf.vue'),
+  'pdf-to-images': () => import('./PdfToImages.vue'),
+  'pdf-text': () => import('./PdfText.vue'),
+  'pdf-info': () => import('./PdfInfo.vue'),
+  'markdown-to-pdf': () => import('./MarkdownToPdf.vue'),
 }

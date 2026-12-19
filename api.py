@@ -14,7 +14,7 @@ api_bp = Blueprint("api", __name__)
 DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 
 # Tool keys whose page exists in the new UI (route /next/tools/<key>). Empty until tools are migrated one by one.
-SPA_TOOLS: set = {"pdf-compress", "pdf-merge", "pdf-split", "pdf-extract", "pdf-rotate", "pdf-delete"}
+SPA_TOOLS: set = {"pdf-compress", "pdf-merge", "pdf-split", "pdf-extract", "pdf-rotate", "pdf-delete", "images-to-pdf", "pdf-to-images", "pdf-text", "pdf-info", "markdown-to-pdf"}
 
 
 def error(message: str, status: int = 400):
