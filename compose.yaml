@@ -1,6 +1,8 @@
 services:
   web:
-    build: .
+    build:
+      context: .
+      dockerfile: Containerfile
     image: bimbim-utilities:latest
     container_name: bimbim-utilities
     ports:
