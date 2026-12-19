@@ -67,38 +67,48 @@ if ! command -v podman >/dev/null 2>&1; then
   exit 1
 fi
 
-# --- Podman VM ---
-if ! podman machine inspect --format '{{.State}}' 2>/dev/null | grep -q running; then
-  if ! podman machine inspect >/dev/null 2>&1; then
-    echo "Membuat VM Podman (sekali saja)..."
-    podman machine init --cpus 4 --memory 6144 --disk-size 40 || exit 1
-  fi
-  echo "Menyalakan VM Podman..."
-  podman machine start || exit 1
-fi
-MEM=$(podman machine inspect --format '{{.Resources.Memory}}' 2>/dev/null)
-if [ -n "$MEM" ] && [ "$MEM" -lt 4096 ] 2>/dev/null; then
-  echo "Peringatan: VM Podman hanya ${MEM} MiB. OCR dan video butuh lebih. Naikkan: ./stop.sh --vm && podman machine set --memory 6144"
-fi
-
 free_port() { p="$1"; while lsof -i ":$p" >/dev/null 2>&1; do p=$((p + 1)); done; echo "$p"; }
 
 mkdir -p "$RUN"
+# shellcheck disable=SC1091
+. "$ROOT/scripts/ui.sh"
+ui_init "$RUN/start.log"
+echo "bimbim utilities"
+
+# --- Podman VM ---
+vm_start() {
+  if ! podman machine inspect >/dev/null 2>&1; then
+    podman machine init --cpus 4 --memory 6144 --disk-size 40 || return 1
+  fi
+  podman machine start
+}
+if podman machine inspect --format '{{.State}}' 2>/dev/null | grep -q running; then
+  ok "VM Podman sudah menyala"
+else
+  step "Menyalakan VM Podman" vm_start || exit 1
+fi
+MEM=$(podman machine inspect --format '{{.Resources.Memory}}' 2>/dev/null)
+if [ -n "$MEM" ] && [ "$MEM" -lt 4096 ] 2>/dev/null; then
+  warn "VM Podman hanya ${MEM} MiB, OCR dan video butuh lebih. Naikkan: ./stop-vm.sh && podman machine set --memory 6144"
+fi
+
 [ -f "$RUN/agent.token" ] || { umask 077; openssl rand -hex 24 > "$RUN/agent.token"; }
 export HOST_AGENT_TOKEN="$(cat "$RUN/agent.token")"
 
 # --- host agent (optional) ---
 agent_up() { [ -f "$RUN/agent.pid" ] && kill -0 "$(cat "$RUN/agent.pid")" 2>/dev/null; }
-if [ "$HOST_TOOLS" = 1 ] && ! agent_up; then
-  if [ ! -d .venv ]; then python3 -m venv .venv || exit 1; fi
+agent_start() {
+  if [ ! -d .venv ]; then python3 -m venv .venv || return 1; fi
   # shellcheck disable=SC1091
   source .venv/bin/activate
-  python -m pip install -q -r requirements.txt || { echo "Install dependency untuk agen gagal."; exit 1; }
+  python -m pip install -q -r requirements.txt || { echo "Install dependency untuk agen gagal."; return 1; }
   AGENT_PORT="$(free_port 5051)"
   echo "$AGENT_PORT" > "$RUN/agent.port"
   AGENT_PORT="$AGENT_PORT" nohup python host_agent.py >> "$RUN/agent.log" 2>&1 &
   echo $! > "$RUN/agent.pid"
-  deactivate
+}
+if [ "$HOST_TOOLS" = 1 ]; then
+  if agent_up; then ok "Agen host sudah menyala"; else step "Menyiapkan agen host (Build & Deploy, Homebrew, Flutter Cleanup)" agent_start || exit 1; fi
 fi
 if [ -f "$RUN/agent.port" ]; then export AGENT_PORT="$(cat "$RUN/agent.port")"; fi
 
@@ -109,16 +119,23 @@ else
   PORT="$(free_port "${PORT:-5050}")"
 fi
 export PORT
-echo "Menyalakan container (build pertama bisa beberapa menit)..."
-podman compose up -d --build || { echo "Gagal menyalakan container."; exit 1; }
+step "Membangun dan menyalakan container (build pertama bisa beberapa menit)" podman compose up -d --build || exit 1
 
 URL="http://127.0.0.1:$PORT"
-for _ in $(seq 1 120); do
-  curl -s -o /dev/null --max-time 1 "$URL" && break
-  sleep 0.5
-done
+wait_ready() {
+  for _ in $(seq 1 120); do
+    curl -s -o /dev/null --max-time 1 "$URL" && return 0
+    sleep 0.5
+  done
+  echo "Server tidak menjawab di $URL"
+  return 1
+}
+step "Menunggu server siap" wait_ready || exit 1
+
 echo ""
 echo "Siap: $URL"
+echo "UI baru: $URL/next/"
 agent_up || echo "(Build & Deploy, Homebrew, Flutter Cleanup belum aktif: ./start.sh --host-tools)"
+echo "Berhenti: ./stop.sh   atau ./stop-vm.sh   (log lengkap: .run/start.log)"
 [ "$OPEN" = 1 ] && open "$URL" 2>/dev/null
 exit 0
