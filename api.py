@@ -16,7 +16,8 @@ DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 # Tool keys whose page exists in the new UI (route /next/tools/<key>). Empty until tools are migrated one by one.
 SPA_TOOLS: set = {"pdf-compress", "pdf-merge", "pdf-split", "pdf-extract", "pdf-rotate", "pdf-delete", "images-to-pdf", "pdf-to-images", "pdf-text", "pdf-info", "markdown-to-pdf",
                   "pdf-sections", "pdf-to-word", "pdf-to-pdfa", "ocr", "label", "pdf-arrange",
-                  "image-convert", "image-compress", "remove-bg", "watermark"}
+                  "image-convert", "image-compress", "remove-bg", "watermark",
+                  "video-convert", "csv-merge", "text-to-sheet", "qr", "drive"}
 
 
 def error(message: str, status: int = 400):
@@ -24,14 +25,15 @@ def error(message: str, status: int = 400):
     return jsonify({"error": message}), status
 
 
-def store_file(data: bytes, name: str, mime: str) -> dict:
-    """Keep a generated file in the result store and describe it for the frontend."""
+def store_file(data: "bytes | Path", name: str, mime: str) -> dict:
+    """Keep a generated file in the result store and describe it for the frontend. A path is moved there, not read."""
+    size = data.stat().st_size if isinstance(data, Path) else len(data)
     rid = result_store.put(data, name, mime)
     return {
         "id": rid,
         "name": name,
-        "size": len(data),
-        "sizeLabel": human_size(len(data)),
+        "size": size,
+        "sizeLabel": human_size(size),
         "mime": mime,
         "url": url_for("api.result_get", result_id=rid),
         "downloadUrl": url_for("api.result_get", result_id=rid, download=1),

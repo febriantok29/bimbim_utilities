@@ -8,13 +8,15 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import requests
 
+from tools.naming import safe_filename
+
 DRIVE_HOSTS = {"drive.google.com", "docs.google.com"}
 DRIVE_DOWNLOAD_URL = "https://drive.google.com/uc"
+DRIVE_CONFIRM_URL = "https://drive.usercontent.google.com/download"
 DOWNLOAD_TIMEOUT = 30
 
 _FILE_D_RE = re.compile(r"/file/d/([a-zA-Z0-9_-]{10,})")
 _DISPOSITION_RE = re.compile(r'filename\*?=(?:UTF-8\'\')?"?([^";\n]+)"?')
-_CONFIRM_RE = re.compile(r"confirm=([0-9A-Za-z_-]+)")
 
 
 def _unwrap_google_redirect(url: str) -> str:
@@ -108,7 +110,8 @@ def _filename_from_response(response: requests.Response, fallback: str) -> str:
     disposition = response.headers.get("Content-Disposition", "")
     match = _DISPOSITION_RE.search(disposition)
     if match:
-        name = unquote(match.group(1).strip())
+        # the name comes from outside: keep the last part only, so it cannot point outside the folder
+        name = safe_filename(Path(unquote(match.group(1).strip())).name).lstrip(".")
         if name:
             return name
     content_type = response.headers.get("Content-Type", "").split(";")[0].strip()
@@ -120,39 +123,39 @@ def _looks_like_error_page(response: requests.Response) -> bool:
     return response.headers.get("Content-Type", "").startswith("text/html")
 
 
-def _get_confirm_token(response: requests.Response) -> str | None:
-    for key, value in response.cookies.items():
-        if key.startswith("download_warning"):
-            return value
-    match = _CONFIRM_RE.search(response.text[:4000]) if response.text else None
-    return match.group(1) if match else None
+def _hidden_fields(html: str) -> dict:
+    """For a large file Google answers with a "cannot scan for viruses" page whose form has to be sent back."""
+    if 'id="download-form"' not in html:
+        return {}
+    return dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)"', html))
+
+
+def _page_problem(html: str) -> str:
+    if "Quota exceeded" in html or "Too many users" in html:
+        return "Kuota unduh file ini di Google sedang habis. Coba lagi besok."
+    return "Tidak bisa diakses (private, dihapus, atau link tidak valid)."
 
 
 def download_file(session: requests.Session, file_id: str, label: str, dest_dir: Path) -> dict:
+    def failed(error: str) -> dict:
+        return {"ok": False, "file_id": file_id, "label": label, "error": error}
+
     try:
-        response = session.get(
-            DRIVE_DOWNLOAD_URL, params={"id": file_id, "export": "download"},
-            stream=True, timeout=DOWNLOAD_TIMEOUT,
-        )
-    except requests.RequestException as e:
-        return {"ok": False, "file_id": file_id, "label": label, "error": f"Gagal konek: {e}"}
-
-    if response.status_code != 200:
-        return {"ok": False, "file_id": file_id, "label": label, "error": f"HTTP {response.status_code}"}
-
-    if _looks_like_error_page(response):
-        token = _get_confirm_token(response)
-        if not token:
-            return {"ok": False, "file_id": file_id, "label": label, "error": "Tidak bisa diakses (private, dihapus, atau link tidak valid)."}
-        try:
-            response = session.get(
-                DRIVE_DOWNLOAD_URL, params={"id": file_id, "export": "download", "confirm": token},
-                stream=True, timeout=DOWNLOAD_TIMEOUT,
-            )
-        except requests.RequestException as e:
-            return {"ok": False, "file_id": file_id, "label": label, "error": f"Gagal konek: {e}"}
+        response = session.get(DRIVE_DOWNLOAD_URL, params={"id": file_id, "export": "download"}, stream=True, timeout=DOWNLOAD_TIMEOUT)
+        if response.status_code == 200 and _looks_like_error_page(response):
+            page = response.text
+            fields = _hidden_fields(page)
+            if not fields:
+                return failed(_page_problem(page))
+            response = session.get(DRIVE_CONFIRM_URL, params=fields, stream=True, timeout=DOWNLOAD_TIMEOUT)
+        if response.status_code in (401, 403, 404):
+            return failed(_page_problem(""))
+        if response.status_code != 200:
+            return failed(f"HTTP {response.status_code}")
         if _looks_like_error_page(response):
-            return {"ok": False, "file_id": file_id, "label": label, "error": "Tidak bisa diakses (private, dihapus, atau link tidak valid)."}
+            return failed(_page_problem(response.text))
+    except requests.RequestException as e:
+        return failed(f"Gagal konek ({type(e).__name__}).")
 
     fallback_name = f"{_slugify(label)}-{file_id[:8]}"
     dest_path = _dedupe_path(dest_dir / _filename_from_response(response, fallback_name))
@@ -164,11 +167,11 @@ def download_file(session: requests.Session, file_id: str, label: str, dest_dir:
                     f.write(chunk)
     except requests.RequestException as e:
         dest_path.unlink(missing_ok=True)
-        return {"ok": False, "file_id": file_id, "label": label, "error": f"Gagal download: {e}"}
+        return failed(f"Unduhan terputus ({type(e).__name__}).")
 
     if dest_path.stat().st_size == 0:
         dest_path.unlink(missing_ok=True)
-        return {"ok": False, "file_id": file_id, "label": label, "error": "File kosong / tidak bisa diakses."}
+        return failed("File kosong / tidak bisa diakses.")
 
     return {
         "ok": True,
