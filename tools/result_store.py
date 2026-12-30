@@ -64,13 +64,16 @@ def sweep(now: Optional[float] = None) -> int:
     return removed
 
 
-def put(data: bytes, name: str, mime: str = "application/octet-stream") -> str:
-    """Store bytes under a new id and return the id."""
+def put(data: "bytes | Path", name: str, mime: str = "application/octet-stream") -> str:
+    """Store bytes, or move a file in, under a new id and return the id."""
     sweep()
     result_id = secrets.token_urlsafe(16)
     folder = _root() / result_id
     folder.mkdir()
-    (folder / "data").write_bytes(data)
+    if isinstance(data, Path):
+        shutil.move(str(data), folder / "data")  # large results (video) never pass through memory
+    else:
+        (folder / "data").write_bytes(data)
     (folder / "meta.json").write_text(json.dumps({"name": name, "mime": mime}))
     _keep_sweeping()
     return result_id

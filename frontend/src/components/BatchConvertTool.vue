@@ -5,7 +5,7 @@ import InputText from 'primevue/inputtext'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
 import Select from 'primevue/select'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useToolRun } from '../composables/useToolRun'
 import type { StoredFile } from '../lib/files'
 import { postForm } from '../lib/http'
@@ -51,21 +51,10 @@ const files = ref<File[]>([])
 const language = ref('ind+eng')
 const filename = ref('')
 const notice = ref('')
-const { state, progress, error, result, run } = useToolRun<Result>()
+const { state, progress, error, result, run } = useToolRun<Result>(props.ephemeral)
 const canRun = computed(() => files.value.length > 0 && props.ready && state.value !== 'running')
 
-function discard() {
-  if (!props.ephemeral || !result.value) return
-  for (const f of [...result.value.files, result.value.zip]) if (f) fetch(`/api/results/${f.id}`, { method: 'DELETE', keepalive: true }).catch(() => {})
-}
-onMounted(() => window.addEventListener('pagehide', discard))
-onBeforeUnmount(() => {
-  window.removeEventListener('pagehide', discard)
-  discard()
-})
-
 function submit() {
-  discard()
   const form = new FormData()
   files.value.forEach((f) => form.append('files', f))
   if (props.languageLabel) form.set('language', language.value)

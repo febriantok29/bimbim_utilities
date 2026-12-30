@@ -5,7 +5,6 @@ import hmac
 import ipaddress
 import mimetypes
 import os
-import re
 import shutil
 import tempfile
 from urllib.parse import urlsplit
@@ -15,10 +14,11 @@ from pathlib import Path
 from flask import Flask, Response, flash, redirect, render_template, request, url_for
 
 import api
+import api_data
 import api_image
 import api_pdf
 import registry
-from tools.naming import human_size, output_filename, safe_filename
+from tools.naming import human_size, output_filename, safe_filename, slugify
 from tools import (
     app_release,
     brew_update,
@@ -41,6 +41,7 @@ app = Flask(__name__)
 app.register_blueprint(api.api_bp)
 app.register_blueprint(api_pdf.api_pdf_bp)
 app.register_blueprint(api_image.api_image_bp)
+app.register_blueprint(api_data.api_data_bp)
 app.secret_key = "bimbim-utilities-dev"
 
 
@@ -116,11 +117,6 @@ def parse_int_list(raw: str) -> list[int]:
     return [int(p.strip()) for p in raw.replace(",", " ").split() if p.strip()]
 
 
-def slugify(text: str, max_len: int = 30) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.strip()).strip("-").lower()
-    return (slug or "item")[:max_len]
-
-
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -139,16 +135,17 @@ def qr_page():
 
     color_mode = request.form.get("color_mode") == "on"
     tmpdir = tempfile.TemporaryDirectory()
-    logo_path = None
+    logo = None
     logo_file = request.files.get("logo")
-    if logo_file and logo_file.filename:
-        logo_path = str(Path(tmpdir.name) / logo_file.filename)
-        logo_file.save(logo_path)
 
     outputs = []
     try:
+        if logo_file and logo_file.filename:
+            logo_path = str(Path(tmpdir.name) / f"logo{Path(logo_file.filename).suffix}")
+            logo_file.save(logo_path)
+            logo = qr_generator.load_logo(logo_path, color_mode)
         for i, text in enumerate(lines, start=1):
-            img = qr_generator.build_qr(text, logo_path, color_mode)
+            img = qr_generator.build_qr(text, logo)
             name = "qrcode.png" if len(lines) == 1 else f"{i:02d}_{slugify(text)}.png"
             out_path = Path(tmpdir.name) / name
             img.save(out_path)
@@ -183,7 +180,7 @@ def csv_merger_page():
     tmpdir = tempfile.TemporaryDirectory()
     paths = []
     for f in files:
-        p = Path(tmpdir.name) / f.filename
+        p = Path(tmpdir.name) / f"{len(paths)}.csv"  # the upload name is not trusted as a path
         f.save(p)
         paths.append(p)
 
@@ -1521,6 +1518,7 @@ LOCAL_ONLY_ENDPOINTS = (
     "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
     "api.result_get", "api.result_delete", "api_pdf.thumb",  # generated files and page previews, possibly personal documents
     "watermark_page", "api_image.stamp",  # ID photos: they may only be sent to this machine, never to a remote host
+    "api_data.csv_merge", "api_data.text_to_sheet", "api_data.drive",  # bank transactions and private file links
 )
 
 

@@ -8,28 +8,38 @@ input_folder = './import/foo'
 export_folder = './export/foo'
 
 
-def merge_csvs(csv_paths: list[Path]) -> pd.DataFrame:
-    """Merge bank statement CSVs (skip 4 header rows, keep valid dated rows, sort chronologically)."""
-    all_dataframes = []
+DATE_COLUMN = 'Tanggal / Date'
 
+
+def read_statement(path) -> pd.DataFrame:
+    """The dated rows of one bank statement (4 lines above the header). Every value stays exactly as written."""
+    try:
+        df = pd.read_csv(path, skiprows=4, dtype=str, keep_default_na=False)
+    except (ValueError, OSError) as e:  # pandas parser errors and wrong encodings are ValueErrors
+        raise ValueError("Tidak bisa dibaca sebagai CSV mutasi.") from e
+    if DATE_COLUMN not in df.columns:
+        raise ValueError(f"Bukan format mutasi blu (kolom \"{DATE_COLUMN}\" tidak ada).")
+    df = df[df[DATE_COLUMN].astype(str).str.match(r'^\d{2}/\d{2}/\d{4}', na=False)]
+    if df.empty:
+        raise ValueError("Tidak ada transaksi di file ini.")
+    return df.fillna('')
+
+
+def merge_statements(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    """One table, oldest first. Transactions of the same day keep the order they had."""
+    merged = pd.concat(frames, ignore_index=True).fillna('')
+    dates = pd.to_datetime(merged[DATE_COLUMN].str[:10], format='%d/%m/%Y', errors='coerce')
+    return merged.assign(_date=dates).sort_values('_date', kind='stable').drop(columns='_date').reset_index(drop=True)
+
+
+def merge_csvs(csv_paths: list[Path]) -> pd.DataFrame:
+    frames = []
     for file in csv_paths:
         try:
-            df = pd.read_csv(file, skiprows=4)
-            if 'Tanggal / Date' in df.columns:
-                clean_df = df[df['Tanggal / Date'].astype(str).str.match(r'^\d{2}/\d{2}/\d{4}', na=False)]
-                all_dataframes.append(clean_df)
-        except Exception as e:
-            print(f"Gagal membaca {os.path.basename(file)}. Error: {e}")
-
-    if not all_dataframes:
-        return pd.DataFrame()
-
-    merged_df = pd.concat(all_dataframes, ignore_index=True)
-    merged_df['helper_date'] = pd.to_datetime(merged_df['Tanggal / Date'], format='%d/%m/%Y', errors='coerce')
-    merged_df = merged_df.sort_values(by='helper_date', ascending=True)
-    merged_df = merged_df.drop(columns=['helper_date'])
-    merged_df = merged_df.reset_index(drop=True)
-    return merged_df
+            frames.append(read_statement(file))
+        except ValueError as e:
+            print(f"{os.path.basename(file)} dilewati: {e}")
+    return merge_statements(frames) if frames else pd.DataFrame()
 
 
 def main() -> None:

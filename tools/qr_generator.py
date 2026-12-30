@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import fitz
 import qrcode
-from PIL import Image
+from PIL import Image, ImageOps
+import io
 import os
 from datetime import datetime
 import subprocess
@@ -66,105 +68,32 @@ def ask_logo_color():
             return choice == 'y'
         print("❌ Input tidak valid. Gunakan 'y' atau 'n'")
 
-def convert_svg_to_png(svg_path):
-    png_path = os.path.join(os.path.dirname(svg_path), f"_temp_{int(datetime.now().timestamp())}.png")
-    
+def load_logo(path: str, color_mode: bool = True) -> Image.Image:
+    """The logo as RGBA. Raises ValueError when it cannot be read: a QR without the asked-for logo is not a result."""
     try:
-        result = subprocess.run(
-            ['convert', svg_path, png_path],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False
-        )
-        if result.returncode == 0 and os.path.exists(png_path):
-            print(f"✓ SVG dikonversi ke PNG (ImageMagick)")
-            return png_path
-    except FileNotFoundError:
-        pass
-    except Exception as e:
-        print(f"⚠️ ImageMagick gagal: {e}")
-    
-    try:
-        result = subprocess.run(
-            ['sips', '-s', 'format', 'png', svg_path, '--out', png_path],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False
-        )
-        if result.returncode == 0 and os.path.exists(png_path):
-            print(f"✓ SVG dikonversi ke PNG (sips)")
-            return png_path
-    except Exception as e:
-        print(f"⚠️ sips gagal: {e}")
-    
-    try:
-        import cairosvg
-        cairosvg.svg2png(url=svg_path, write_to=png_path)
-        if os.path.exists(png_path):
-            print(f"✓ SVG dikonversi ke PNG (cairosvg)")
-            return png_path
-    except ImportError:
-        pass
-    except Exception as e:
-        print(f"⚠️ cairosvg gagal: {e}")
-    
-    print("❌ Tidak bisa konversi SVG. Instalasi ImageMagick dengan Homebrew:")
-    print("   brew install imagemagick")
-    print("\n   Atau instalasi cairosvg (memerlukan system libraries):")
-    print("   pip3 install cairosvg")
-    return None
+        if path.lower().endswith('.svg'):
+            with fitz.open(path) as svg:
+                zoom = 1000 / max(svg[0].rect.width, svg[0].rect.height)
+                path = io.BytesIO(svg[0].get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=True).tobytes("png"))
+        with Image.open(path) as opened:
+            logo = opened.convert('RGBA')
+    except (OSError, RuntimeError, ValueError, ZeroDivisionError, IndexError, Image.DecompressionBombError) as e:
+        raise ValueError("Logo tidak bisa dibaca sebagai gambar.") from e
+    if not color_mode:
+        gray = logo.convert('L')
+        logo = Image.merge('RGBA', (gray, gray, gray, logo.getchannel('A')))
+    return logo
 
-def add_logo_to_qr(qr_img, logo_path, color_mode=True):
-    try:
-        if logo_path.lower().endswith('.svg'):
-            print("🔄 Mengkonversi SVG ke PNG...")
-            converted_path = convert_svg_to_png(logo_path)
-            if not converted_path:
-                return qr_img
-            logo_path = converted_path
-        
-        logo = Image.open(logo_path)
-        
-        if logo.mode != 'RGBA':
-            logo = logo.convert('RGBA')
-        
-        if not color_mode:
-            rgb_version = logo.convert('RGB')
-            gray_version = rgb_version.convert('L')
-            alpha_channel = logo.split()[3] if len(logo.split()) == 4 else Image.new('L', logo.size, 255)
-            logo = Image.merge('RGBA', (gray_version, gray_version, gray_version, alpha_channel))
-        
-        qr_width, qr_height = qr_img.size
-        logo_size = min(qr_width, qr_height) // 3
-        
-        logo = logo.resize((logo_size, logo_size), Image.Resampling.LANCZOS)
-        
-        qr_rgba = qr_img.convert('RGBA')
-        
-        pos_x = (qr_width - logo_size) // 2
-        pos_y = (qr_height - logo_size) // 2
-        
-        qr_rgba.paste(logo, (pos_x, pos_y), logo)
-        
-        qr_final = Image.new('RGB', qr_rgba.size, 'white')
-        qr_final.paste(qr_rgba, mask=qr_rgba.split()[3])
-        
-        print(f"✓ Logo ditambahkan (ukuran: 1/3 QR code)")
-        
-        if logo_path.startswith('_temp_'):
-            try:
-                os.remove(logo_path)
-            except:
-                pass
-        
-        return qr_final
-    except Exception as e:
-        print(f"❌ Error menambahkan logo: {e}")
-        return qr_img
 
-def build_qr(text: str, logo_path: str | None = None, color_mode: bool = True) -> Image.Image:
+def add_logo_to_qr(qr_img: Image.Image, logo: Image.Image) -> Image.Image:
+    side = min(qr_img.size) // 3  # the QR has the highest error correction, so it still scans with this much covered
+    logo = ImageOps.contain(logo, (side, side), Image.Resampling.LANCZOS)
+    out = qr_img.convert('RGB')
+    out.paste(logo, ((out.width - logo.width) // 2, (out.height - logo.height) // 2), logo)
+    return out
+
+
+def build_qr(text: str, logo: Image.Image | None = None) -> Image.Image:
     qr = qrcode.QRCode(
         version=1,
         error_correction=qrcode.constants.ERROR_CORRECT_H,
@@ -172,14 +101,13 @@ def build_qr(text: str, logo_path: str | None = None, color_mode: bool = True) -
         border=4,
     )
     qr.add_data(text)
-    qr.make(fit=True)
+    try:
+        qr.make(fit=True)
+    except (ValueError, qrcode.exceptions.DataOverflowError) as e:
+        raise ValueError("Teks terlalu panjang untuk satu QR.") from e
 
     img = qr.make_image(fill_color="black", back_color="white").convert('RGB')
-
-    if logo_path:
-        img = add_logo_to_qr(img, logo_path, color_mode)
-
-    return img
+    return add_logo_to_qr(img, logo) if logo else img
 
 
 def get_output_filename():
@@ -210,7 +138,7 @@ def main():
         else:
             print("⚠️ Logo diabaikan, melanjutkan tanpa logo...")
 
-    img = build_qr(text, logo_path, color_option)
+    img = build_qr(text, load_logo(logo_path, color_option) if logo_path else None)
     
     filename = get_output_filename()
     output_path = os.path.join("export", filename)

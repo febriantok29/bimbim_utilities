@@ -5,6 +5,7 @@ import type { StoredFile } from '../lib/files'
 
 defineProps<{ files: StoredFile[]; zip?: StoredFile | null; warning?: string | null }>()
 const isImage = (f: StoredFile) => /^image\/(png|jpeg|webp|gif|bmp)$/.test(f.mime) // what a browser can show; not TIFF
+const isVideo = (f: StoredFile) => /^video\/(mp4|webm|quicktime)$/.test(f.mime)
 const gallery = (files: StoredFile[]) => files.length > 1 && files.every(isImage)
 </script>
 
@@ -27,6 +28,7 @@ const gallery = (files: StoredFile[]) => files.length > 1 && files.every(isImage
     <template v-else>
     <div v-for="f in files" :key="f.id" class="result-file" :class="{ compact: files.length > 1 }">
       <iframe v-if="files.length === 1 && f.mime === 'application/pdf'" class="preview-frame" :src="f.url" :title="`Pratinjau ${f.name}`" />
+      <video v-else-if="isVideo(f)" class="preview-img" controls preload="metadata" :src="f.url" :aria-label="`Pratinjau ${f.name}`" />
       <img v-else-if="files.length === 1 && isImage(f)" class="preview-img" :src="f.url" :alt="`Pratinjau ${f.name}`" />
       <div class="result-actions">
         <span class="file-name">{{ f.name }} <span class="file-size">{{ f.sizeLabel }}</span></span>

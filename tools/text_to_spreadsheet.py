@@ -2,272 +2,82 @@ import argparse
 import csv
 import importlib
 import re
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-VALUES = """
-RI
+MONTHS = [  # Indonesian and English; a statement may shorten them (Jun, Agu, Sept)
+    ("januari", "january"), ("februari", "february"), ("maret", "march"), ("april",), ("mei", "may"), ("juni", "june"),
+    ("juli", "july"), ("agustus", "august", "agt"), ("september",), ("oktober", "october"), ("november", "nopember"), ("desember", "december"),
+]
+DATE = re.compile(r"(\d{1,2})\s+([a-zA-Z]+)\.?\s+(\d{4})")
+AMOUNT = re.compile(r"([+-]?)\s*Rp\s*([+-]?)\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?", re.IGNORECASE)
+
+
+def parse_amount(raw: str) -> "int | float":
+    """"-Rp10.000,50" -> -10000.5. Raises ValueError when it is not an amount."""
+    match = AMOUNT.fullmatch(raw.strip().replace("\u2212", "-"))
+    if not match:
+        raise ValueError(raw)
+    before, after, whole, cents = match.groups()
+    value = int(whole.replace(".", ""))
+    if cents and int(cents):
+        value += int(cents.ljust(2, "0")) / 100
+    return -value if "-" in (before, after) else value
 
-Retail IRL ITUNES.COM APPLE.COM/BILL
-
-14 Jun 2026
-
--Rp169.000
-P
-
-PAYMENT_KKCB_TKP***1234_***1234
-
-16 Jun 2026
-
-+Rp3.474.772
-RU
-
-Retail USA GITHUB.COM GITHUB, INC.
-
-18 Jun 2026
-
--Rp177.580
-icon
-
-Retail IDN Jakarta PT Tokopedia
-
-20 Jun 2026
-
--Rp52.000
-RI
-
-Retail IDN JAKARTA BARAT ALFAMART K198 T
-
-20 Jun 2026
-
--Rp71.700
-RI
-
-Retail IDN Jakarta Selat GoPayQRESBRESTA
-
-21 Jun 2026
-
--Rp68.000
-RI
-
-Retail IDN JAKARTA BARAT OMG TANJUNG DUR
-
-22 Jun 2026
-
--Rp545.000
-icon
-
-Retail IDN Jakarta PT Tokopedia
-
-22 Jun 2026
-
--Rp203.100
-RI
-
-Retail IDN Jakarta Selat GoPayQRKOPINAKO
-
-24 Jun 2026
-
--Rp91.300
-RI
-
-Retail IDN Jakarta Selat GoPayQRMCDONALD
-
-24 Jun 2026
-
--Rp101.500
-RI
-
-Retail IDN Jakarta Selat GoPayQRMCDONALD
-
-24 Jun 2026
-
--Rp46.000
-icon
-
-TOKOPEDIA_CYBS_CCL03 : 3/3
-
-27 Jun 2026
-
--Rp196.366
-icon
-
-Retail IDN Jakarta PT Tokopedia
-
-30 Jun 2026
-
--Rp426.990
-RI
-
-Retail IRL ITUNES.COM APPLE.COM/BILL
-
-4 Jul 2026
-
--Rp349.000
-RI
-
-Retail IDN Jakarta Selat GoPayQRMartabak
-
-4 Jul 2026
-
--Rp28.000
-icon
-
-PT Tokopedia : 2/3
-
-5 Jul 2026
-
--Rp95.471
-RI
-
-Retail IDN Jakarta Selat GoPayQRMOEDACOF
-
-5 Jul 2026
-
--Rp216.300
-RI
-
-Retail IRL ITUNES.COM APPLE.COM/BILL
-
-8 Jul 2026
-
--Rp49.000
-OT
-
-OMG TANJUNG DUREN : 0/3
-
-9 Jul 2026
-
-+Rp545.000
-OT
-
-OMG TANJUNG DUREN : 1/3
-
-9 Jul 2026
-
--Rp181.667
-CI
-
-Credit IRL ITUNES.COM APPLE.COM/BILL
-
-9 Jul 2026
-
-+Rp169.000
-BA
-
-BIAYA ADMIN BRING OMG TANJUNG DUREN
-
-9 Jul 2026
-
--Rp50.000
-icon
-
-Retail IDN Jakarta PT Tokopedia
-
-11 Jul 2026
-
--Rp50.500
-RI
-
-Retail IDN Jakarta Selat GoPayQRWarmindo
-
-12 Jul 2026
-
--Rp20.000
-RI
-
-Retail IDN JAKARTA SELAT GOJEK RECURRING
-
-12 Jul 2026
-
--Rp49.100
-RI
-
-Retail IDN JAKARTA SELAT GOJEK RECURRING
-
-12 Jul 2026
-
--Rp51.700
-icon
-
-Retail IDN Jakarta PT Tokopedia
-
-14 Jul 2026
-
--Rp52.000
-EF
-
-E-STATEMENT FEE
-
-15 Jul 2026
-
--Rp5.000
-"""
-
-MONTH_MAP = {
-    "Jan": "01", "Feb": "02", "Mar": "03", "Apr": "04",
-    "Mei": "05", "Jun": "06", "Jul": "07", "Agu": "08",
-    "Sep": "09", "Okt": "10", "Nov": "11", "Des": "12",
-}
-
-def parse_amount(raw: str) -> int:
-    if not raw:
-        return 0
-    cleaned = raw.strip().replace("Rp", "").replace(".", "")
-    sign = -1 if cleaned.startswith("-") else 1
-    numeric = cleaned.lstrip("+-")
-    return sign * int(numeric) if numeric.isdigit() else 0
 
 def parse_date(raw: str) -> datetime:
-    parts = raw.strip().split()
-    if len(parts) == 3:
-        day, month, year = parts
-        month_num = MONTH_MAP.get(month.capitalize(), month)
-        return datetime.strptime(f"{day} {month_num} {year}", "%d %m %Y")
-    return datetime.strptime(raw.strip(), "%d %b %Y")
+    match = DATE.fullmatch(raw.strip())
+    if not match:
+        raise ValueError(raw)
+    day, word, year = match.groups()
+    month = next((n for n, names in enumerate(MONTHS, 1) if len(word) >= 3 and any(name.startswith(word.lower()) for name in names)), 0)
+    return datetime(int(year), month, int(day))
 
-def parse_records(raw_text: str) -> list[dict[str, Any]]:
+
+def parse_transactions(raw_text: str) -> "tuple[list[dict[str, Any]], list[str]]":
+    """(records, problems). A transaction is: initial, description, date, amount, one per line; the date is the anchor.
+    Whatever has a date but cannot be read ends up in `problems`, never silently dropped or recorded as 0."""
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
     records: list[dict[str, Any]] = []
-    
-    date_pattern = re.compile(r"^\d{1,2}\s+[a-zA-Z]+\s+\d{4}$")
+    problems: list[str] = []
+    start = 0  # first line that does not belong to the previous transaction
+    for index, line in enumerate(lines):
+        if index < start or not DATE.fullmatch(line):
+            continue
+        before = lines[start:index]
+        description = before[-1] if before else ""
+        amount_raw = lines[index + 1] if index + 1 < len(lines) else ""
+        has_amount = bool(re.match(r"[+\-\u2212]?\s*Rp", amount_raw, re.IGNORECASE))
+        start = index + (2 if has_amount else 1)
+        what = f"{line}, {description or 'tanpa keterangan'}"
+        try:
+            date = parse_date(line)
+        except ValueError:
+            problems.append(f"{what}: tanggal tidak dikenal.")
+            continue
+        try:
+            amount = parse_amount(amount_raw if has_amount else "")
+        except ValueError:
+            problems.append(f"{what}: nominal {amount_raw + ' tidak terbaca' if has_amount else 'tidak ada'}.")
+            continue
+        signed = any(sign in amount_raw for sign in "+-\u2212")
+        if not signed:
+            problems.append(f"{what}: tidak ada tanda + atau -, jadi tipenya dikosongkan.")
+        records.append({
+            "initial": before[-2] if len(before) > 1 else "",
+            "description": description,
+            "date": date.strftime("%Y-%m-%d"),
+            "amount_raw": amount_raw,
+            "amount": amount,
+            "type": ("kredit" if amount > 0 else "debit") if signed else "",
+        })
+    return records, problems
 
-    index = 0
-    while index < len(lines):
-        if date_pattern.match(lines[index]):
-            if index >= 2:
-                initial = lines[index - 2]
-                description = lines[index - 1]
-                date_text = lines[index]
 
-                amount_text = ""
-                if index + 1 < len(lines) and lines[index + 1].startswith(("-Rp", "+Rp")):
-                    amount_text = lines[index + 1]
-                    index += 2
-                else:
-                    index += 1
-
-                try:
-                    parsed_date = parse_date(date_text)
-                    parsed_amount = parse_amount(amount_text)
-                except ValueError:
-                    continue
-
-                records.append({
-                    "initial": initial,
-                    "description": description,
-                    "date": parsed_date.strftime("%Y-%m-%d"),
-                    "amount_raw": amount_text or "Rp0",
-                    "amount": parsed_amount,
-                    "type": "kredit" if parsed_amount > 0 else "debit",
-                })
-            else:
-                index += 1
-        else:
-            index += 1
-
-    return records
+def parse_records(raw_text: str) -> "list[dict[str, Any]]":
+    return parse_transactions(raw_text)[0]
 
 def export_csv(rows: list[dict[str, Any]], output_path: Path) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -303,6 +113,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Parse text transaksi dan export ke spreadsheet."
     )
+    parser.add_argument("input", nargs="?", help="File teks transaksi (default: baca dari stdin)")
     parser.add_argument(
         "--output",
         default=default_filename,
@@ -310,7 +121,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    records = parse_records(VALUES)
+    records, problems = parse_transactions(Path(args.input).read_text(encoding="utf-8") if args.input else sys.stdin.read())
+    for problem in problems:
+        print(problem, file=sys.stderr)
     if not records:
         raise SystemExit("Tidak ada record valid yang berhasil diparse.")
 
