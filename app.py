@@ -14,7 +14,10 @@ from pathlib import Path
 
 from flask import Flask, Response, flash, redirect, render_template, request, url_for
 
+import api
+import api_pdf
 import registry
+from tools.naming import human_size, output_filename, safe_filename
 from tools import (
     app_release,
     brew_update,
@@ -34,6 +37,8 @@ from tools import (
 )
 
 app = Flask(__name__)
+app.register_blueprint(api.api_bp)
+app.register_blueprint(api_pdf.api_pdf_bp)
 app.secret_key = "bimbim-utilities-dev"
 
 
@@ -94,13 +99,6 @@ def render_page_thumbnails(pdf_path: Path, tmpdir: tempfile.TemporaryDirectory, 
     return [{"page": i, "data_uri": to_data_uri(p)} for i, p in enumerate(outputs, start=1)]
 
 
-def human_size(n: int) -> str:
-    for unit in ("B", "KB", "MB", "GB"):
-        if n < 1024:
-            return f"{n:.0f}{unit}"
-        n /= 1024
-    return f"{n:.0f}TB"
-
 
 def form_int(name: str, minimum: int, maximum: int | None, label: str) -> int | None:
     """Optional numeric form field: empty -> None, invalid -> ValueError carrying a message for flash."""
@@ -119,18 +117,6 @@ def parse_int_list(raw: str) -> list[int]:
 def slugify(text: str, max_len: int = 30) -> str:
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", text.strip()).strip("-").lower()
     return (slug or "item")[:max_len]
-
-
-def safe_filename(name: str) -> str:
-    return re.sub(r'[\\/:*?"<>|]', "", name).strip() or "file"
-
-
-def output_filename(custom_name: str, default_base: str, ext: str) -> str:
-    if custom_name and custom_name.strip():
-        name = safe_filename(custom_name.strip())
-        return name if name.lower().endswith(f".{ext.lower()}") else f"{name}.{ext}"
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    return f"{default_base}_{stamp}.{ext}"
 
 
 @app.route("/")
@@ -1531,6 +1517,7 @@ def flutter_cache_cleanup_register_status():
 LOCAL_ONLY_ENDPOINTS = (
     "brew_page", "brew_run", "brew_status",
     "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
+    "api.result_get", "api.result_delete", "api_pdf.thumb",  # generated files and page previews, possibly personal documents
     "watermark_page",  # ID photos: they may only be sent to this machine, never to a remote host
 )
 
@@ -1586,7 +1573,7 @@ def _forward_host_tools():
         reply = requests.request(request.method, agent_url.rstrip("/") + request.full_path.rstrip("?"), data=request.get_data(),
                                  headers=headers, timeout=(3, 900), allow_redirects=False)
     except requests.RequestException:
-        return Response("Agen host tidak menjawab. Tool ini butuh agen di Mac Anda: jalankan ./start.sh --host-tools.", status=503)
+        return Response("Agen di Mac tidak menjawab. Jalankan ./start.sh lagi di Terminal.", status=503)
     out = Response(reply.content, status=reply.status_code, content_type=reply.headers.get("Content-Type", "text/html"))
     if reply.headers.get("Location"):
         out.headers["Location"] = reply.headers["Location"]

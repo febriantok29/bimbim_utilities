@@ -1,0 +1,18 @@
+# Frontend development: Vite with hot reload on http://127.0.0.1:5173, proxying everything else to the web service.
+#   podman compose -f compose.yaml -f compose.dev.yaml up -d
+services:
+  ui-dev:
+    image: docker.io/library/node:22-slim
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev"
+    volumes:
+      - ./frontend:/app
+      - ui-dev-modules:/app/node_modules
+    environment:
+      VITE_API_TARGET: "http://web:5050"
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - web
+volumes:
+  ui-dev-modules:
