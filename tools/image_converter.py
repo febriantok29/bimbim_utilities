@@ -49,6 +49,14 @@ def _encode(img: Image.Image, fmt: str, quality: int | None, max_bytes: int | No
             return data
         img = img.resize((max(1, int(img.width * 0.9)), max(1, int(img.height * 0.9))), Image.LANCZOS)
 
+def convert_image(source, fmt: str, max_bytes: int | None = None, quality: int | None = None, max_side: int | None = None) -> bytes:
+    """One image (path or file object) re-encoded as `fmt` (a Pillow format name). max_bytes is a goal: check the result."""
+    with Image.open(source) as img:
+        img = ImageOps.exif_transpose(img)  # phone photos: apply the EXIF rotation before the metadata is dropped
+        if max_side:
+            img.thumbnail((max_side, max_side), Image.LANCZOS)
+        return _encode(_flatten(img, fmt), fmt, quality, max_bytes)
+
 def convert_images(
     input_dir: Path,
     output_dir: Path,
@@ -80,11 +88,7 @@ def convert_images(
         fmt = FORMAT_MAP.get(ext, ext.upper())
         output_path = output_dir / f"{file.stem}.{ext}"
         try:
-            with Image.open(file) as img:
-                img = ImageOps.exif_transpose(img)  # phone photos: apply the EXIF rotation before the metadata is dropped
-                if max_side:
-                    img.thumbnail((max_side, max_side), Image.LANCZOS)
-                output_path.write_bytes(_encode(_flatten(img, fmt), fmt, quality, max_kb * 1024 if max_kb else None))
+            output_path.write_bytes(convert_image(file, fmt, max_kb * 1024 if max_kb else None, quality, max_side))
             print(f"  [SUKSES] {file.name} -> {output_path.name}")
             success += 1
         except Exception as e:
