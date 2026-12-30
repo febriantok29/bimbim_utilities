@@ -15,7 +15,7 @@ Pemakaian: ./start.sh [opsi]
   --no-open        jangan buka browser
   --autostart      nyalakan otomatis tiap login (LaunchAgent)
   --no-autostart   matikan nyala otomatis
-Berhenti: ./stop.sh   (./stop.sh --vm juga mematikan VM Podman)
+Berhenti: ./stop.sh
 TXT
 }
 
@@ -90,7 +90,7 @@ else
 fi
 MEM=$(podman machine inspect --format '{{.Resources.Memory}}' 2>/dev/null)
 if [ -n "$MEM" ] && [ "$MEM" -lt 4096 ] 2>/dev/null; then
-  warn "VM Podman hanya ${MEM} MiB, OCR dan video butuh lebih. Naikkan: ./stop-vm.sh && podman machine set --memory 6144"
+  warn "VM Podman hanya ${MEM} MiB, OCR dan video butuh lebih. Naikkan: ./stop.sh && podman machine set --memory 6144"
 fi
 
 [ -f "$RUN/agent.token" ] || { umask 077; openssl rand -hex 24 > "$RUN/agent.token"; }
@@ -151,6 +151,6 @@ echo ""
 echo "Siap: $URL"
 echo "UI baru: $URL/next/"
 agent_up || echo "(Build & Deploy, Homebrew, Flutter Cleanup tidak aktif: agen Mac gagal menyala, lihat .run/start.log)"
-echo "Berhenti: ./stop.sh   atau ./stop-vm.sh   (log lengkap: .run/start.log)"
+echo "Berhenti: ./stop.sh   (log lengkap: .run/start.log)"
 [ "$OPEN" = 1 ] && open "$URL" 2>/dev/null
 exit 0
