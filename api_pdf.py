@@ -20,12 +20,16 @@ COMPRESS_MODES = ("max", "ringan", "sedang", "kuat")
 
 
 class Problem(Exception):
-    """A user-facing failure: the message is shown as is, status 400."""
+    """A user-facing failure: the message is shown as is."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
 
 
 @api_pdf_bp.errorhandler(Problem)
 def _problem(e: Problem):
-    return error(str(e))
+    return error(str(e), e.status)
 
 
 def _uploaded_pdf(field: str = "pdf"):
@@ -33,15 +37,20 @@ def _uploaded_pdf(field: str = "pdf"):
     return f if f and f.filename else None
 
 
+def _stored_pdf(source: str):
+    """(bytes, stem) of a PDF kept by /open. 410 tells the page it can upload the file again."""
+    found = result_store.get(source)
+    if not found:
+        raise Problem("File sumber sudah kedaluwarsa. Pilih file PDF lagi.", 410)
+    path, name, _ = found
+    return path.read_bytes(), Path(name).stem
+
+
 def _read_pdf():
     """(bytes, stem) of the PDF to work on: a stored source (`source`, from /open) or a direct upload (`pdf`)."""
     sid = request.form.get("source", "")
     if sid:
-        found = result_store.get(sid)
-        if not found:
-            raise Problem("File sumber sudah kedaluwarsa. Pilih file PDF lagi.")
-        path, name, _ = found
-        return path.read_bytes(), Path(name).stem
+        return _stored_pdf(sid)
     f = _uploaded_pdf()
     if not f:
         raise Problem("Pilih file PDF.")
@@ -82,6 +91,23 @@ def _int_list(field: str, label: str) -> list:
     return value
 
 
+def _max_bytes() -> int:
+    """The size limit from the max_value and max_unit fields."""
+    try:
+        value = float(request.form.get("max_value", "").replace(",", "."))
+        if not 0 <= value < 1e9:  # also refuses nan and inf
+            raise ValueError
+    except ValueError:
+        raise Problem("Isi ukuran maksimal dengan angka.")
+    unit = request.form.get("max_unit", "MB")
+    if unit not in ("KB", "MB"):
+        raise Problem("Satuan ukuran harus KB atau MB.")
+    max_bytes = round(value * (1024 * 1024 if unit == "MB" else 1024))
+    if max_bytes < 10 * 1024:
+        raise Problem("Ukuran maksimal minimal 10 KB.")
+    return max_bytes
+
+
 def _pdf_result(data: bytes, default_base: str):
     name = output_filename(request.form.get("filename", ""), default_base, "pdf")
     return {"files": [store_file(data, name, "application/pdf")]}
@@ -104,19 +130,7 @@ def compress():
     if mode not in COMPRESS_MODES:
         return error("Cara mengecilkan tidak dikenal.")
 
-    max_bytes = None
-    if mode == "max":
-        try:
-            value = float(request.form.get("max_value", "").replace(",", "."))
-        except ValueError:
-            return error("Isi ukuran maksimal dengan angka.")
-        unit = request.form.get("max_unit", "MB")
-        if unit not in ("KB", "MB"):
-            return error("Satuan ukuran harus KB atau MB.")
-        max_bytes = round(value * (1024 * 1024 if unit == "MB" else 1024))
-        if max_bytes < 10 * 1024:
-            return error("Ukuran maksimal minimal 10 KB.")
-
+    max_bytes = _max_bytes() if mode == "max" else None
     data = f.read()
     try:
         compressed, reached = pdf_utils.compress_pdf(data, None if mode == "max" else mode, max_bytes)
@@ -136,13 +150,26 @@ def compress():
 
 @api_pdf_bp.post("/open")
 def open_source():
-    """Keep an uploaded PDF so the page tools can work on it without uploading it again."""
+    """Keep an uploaded PDF so the page tools can work on it without uploading it again.
+    With images=1 an image is accepted too and becomes a one-page A4 PDF."""
     f = _uploaded_pdf()
     if not f:
         return error("Pilih file PDF.")
-    data = f.read()
+    name = safe_filename(f.filename)
+    if request.form.get("images") == "1" and Path(name).suffix.lower() != ".pdf":
+        with _workdir() as d:
+            image, out = d / f"image{Path(name).suffix}", d / "out.pdf"
+            f.save(image)
+            try:
+                pdf_utils.merge_documents([image], out)
+            except (ValueError, OSError) as e:
+                raise Problem("File ini bukan PDF atau gambar yang bisa dibaca.") from e
+            data = out.read_bytes()
+        name = f"{Path(name).stem}.pdf"
+    else:
+        data = f.read()
     pages = _page_count(data)
-    stored = store_file(data, safe_filename(f.filename), "application/pdf")
+    stored = store_file(data, name, "application/pdf")
     return jsonify({"source": stored["id"], "name": stored["name"], "sizeLabel": stored["sizeLabel"], "pages": pages})
 
 
@@ -585,3 +612,30 @@ def envelope():
         result = _pdf_result(out.read_bytes(), "label-amplop")
     result["pages"] = len(labels)
     return jsonify(result)
+
+
+@api_pdf_bp.post("/arrange")
+def arrange():
+    """Build PDFs from page tiles (see pdf_utils.arrange_pages); `sources` are ids from /open."""
+    try:
+        ids, layout, cuts = (json.loads(request.form.get(k, "")) for k in ("sources", "layout", "cuts"))
+    except ValueError:
+        ids = layout = cuts = None
+    if not (isinstance(ids, list) and ids and isinstance(cuts, list) and isinstance(layout, list) and all(isinstance(t, dict) for t in layout)):
+        raise Problem("Susunan halaman tidak valid.")
+    sources = [_stored_pdf(str(i)) for i in ids]
+    max_bytes = _max_bytes() if request.form.get("max_value", "").strip() else None
+    custom = request.form.get("filename", "")
+    base = Path(output_filename(custom, f"{sources[0][1]}_diatur", "pdf")).stem
+    too_big: list = []
+    with _workdir() as d:
+        try:
+            outs = pdf_utils.arrange_pages([data for data, _ in sources], layout, cuts, d, base, max_bytes, too_big)
+        except (ValueError, TypeError) as e:
+            raise Problem(str(e)) from e
+        return jsonify({
+            "files": [store_file(o.read_bytes(), o.name, "application/pdf") for o in outs],
+            "zip": _zip_of(outs, f"{base}.zip") if len(outs) > 1 else None,
+            "pages": len(layout),
+            "warning": " ".join(f"{name} masih {human_size(size)}, tidak bisa diperkecil sampai {human_size(max_bytes)}." for name, size in too_big) or None,
+        })

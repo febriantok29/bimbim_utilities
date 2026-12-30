@@ -17,5 +17,6 @@ export const toolPages: Record<string, () => Promise<{ default: Component }>> = 
   'pdf-to-word': () => import('./PdfToWord.vue'),
   'pdf-to-pdfa': () => import('./PdfToPdfa.vue'),
   ocr: () => import('./Ocr.vue'),
+  'pdf-arrange': () => import('./PdfArrange.vue'),
   label: () => import('./EnvelopeLabel.vue'),
 }

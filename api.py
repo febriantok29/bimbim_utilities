@@ -15,7 +15,7 @@ DIST = Path(__file__).resolve().parent / "frontend" / "dist"
 
 # Tool keys whose page exists in the new UI (route /next/tools/<key>). Empty until tools are migrated one by one.
 SPA_TOOLS: set = {"pdf-compress", "pdf-merge", "pdf-split", "pdf-extract", "pdf-rotate", "pdf-delete", "images-to-pdf", "pdf-to-images", "pdf-text", "pdf-info", "markdown-to-pdf",
-                  "pdf-sections", "pdf-to-word", "pdf-to-pdfa", "ocr", "label"}
+                  "pdf-sections", "pdf-to-word", "pdf-to-pdfa", "ocr", "label", "pdf-arrange"}
 
 
 def error(message: str, status: int = 400):

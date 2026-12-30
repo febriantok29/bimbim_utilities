@@ -15,7 +15,7 @@ export function usePdfSource() {
   const progress = ref(0)
   const error = ref('')
 
-  async function open(file: File): Promise<void> {
+  async function open(file: File, images = false): Promise<void> {
     loading.value = true
     error.value = ''
     info.value = null
@@ -23,6 +23,7 @@ export function usePdfSource() {
     try {
       const form = new FormData()
       form.set('pdf', file)
+      if (images) form.set('images', '1') // an image is turned into a one-page PDF
       info.value = await postForm<PdfSource>('/api/pdf/open', form, (p) => (progress.value = p))
     } catch (e) {
       error.value = e instanceof ApiError ? e.message : 'Terjadi kesalahan yang tidak terduga.'

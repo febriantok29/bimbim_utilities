@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, RotateCw } from '@lucide/vue'
 import { ref } from 'vue'
+import { turnStyle } from '../lib/pages'
 
 const props = defineProps<{ source: string; pageCount: number; mode: 'select' | 'rotate' }>()
 const selected = defineModel<number[]>('selected', { default: () => [] })
@@ -27,9 +28,6 @@ function click(e: MouseEvent, n: number) {
   last.value = n
   selected.value = [...set].sort((x, y) => x - y)
 }
-
-// a sideways page is drawn smaller so it stays inside its card
-const style = (n: number) => ({ transform: `rotate(${angle(n)}deg)${angle(n) % 180 ? ' scale(0.72)' : ''}` })
 </script>
 
 <template>
@@ -44,7 +42,7 @@ const style = (n: number) => ({ transform: `rotate(${angle(n)}deg)${angle(n) % 1
       :aria-label="mode === 'rotate' ? `Halaman ${n}, putar 90 derajat (sekarang ${angle(n)})` : `Halaman ${n}`"
       @click="click($event, n)"
     >
-      <span class="thumb"><img :src="`/api/pdf/thumb/${source}/${n}`" :style="style(n)" :alt="`Halaman ${n}`" loading="lazy" /></span>
+      <span class="thumb"><img :src="`/api/pdf/thumb/${source}/${n}`" :style="turnStyle(angle(n))" :alt="`Halaman ${n}`" loading="lazy" /></span>
       <span class="page-no">{{ n }}</span>
       <span v-if="mode === 'select' && isOn(n)" class="page-badge"><Check :size="13" /></span>
       <span v-if="mode === 'rotate' && angle(n)" class="page-badge"><RotateCw :size="12" /> {{ angle(n) }}°</span>
