@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Stops bimbim utilities: the container and the host agent. --vm also stops the Podman VM to free its memory.
+# Stops everything start.sh started: the container, the Mac agent and the Podman VM (its memory goes back to the Mac).
+# The VM stays on while other containers use it. The old --vm option is accepted and changes nothing.
 cd "$(dirname "$0")" || exit 1
 ROOT="$PWD"
 # shellcheck disable=SC1091
@@ -7,7 +8,7 @@ ROOT="$PWD"
 ui_init "$ROOT/.run/stop.log"
 echo "bimbim utilities"
 
-stop_container() { command -v podman >/dev/null 2>&1 && podman compose down; true; }
+vm_on() { podman machine inspect --format '{{.State}}' 2>/dev/null | grep -q running; }
 stop_agent() {
   if [ -f .run/agent.pid ]; then
     # after a reboot the saved pid can belong to another program
@@ -17,10 +18,16 @@ stop_agent() {
   true
 }
 
-step "Menghentikan container" stop_container
-step "Menghentikan agen host" stop_agent
-
-if [ "$1" = "--vm" ]; then
-  step "Mematikan VM Podman (RAM kembali ke Mac)" podman machine stop || exit 1
+step "Menghentikan agen Mac" stop_agent
+if vm_on; then
+  step "Menghentikan container" podman compose down || exit 1
+  others="$(podman ps --format '{{.Names}}')" || exit 1  # not knowing what else runs is no reason to cut it off
+  if [ -n "$others" ]; then
+    warn "VM Podman dibiarkan menyala, masih dipakai: $(echo $others)"
+  else
+    step "Mematikan VM Podman (RAM kembali ke Mac)" podman machine stop || exit 1
+  fi
+else
+  ok "VM Podman sudah mati"
 fi
 echo "Selesai."
