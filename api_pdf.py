@@ -2,29 +2,18 @@
 from __future__ import annotations
 
 import json
-import tempfile
-import zipfile
-from contextlib import contextmanager
-from io import BytesIO
 from pathlib import Path
 
 from flask import Blueprint, Response, jsonify, request
 
 from api import error, store_file
+from api_helpers import Problem, convert_each, unique_names, workdir, zip_of
 from tools import envelope_label, ocr_utils, pdf_utils, result_store
 from tools.naming import human_size, output_filename, safe_filename
 
 api_pdf_bp = Blueprint("api_pdf", __name__, url_prefix="/api/pdf")
 
 COMPRESS_MODES = ("max", "ringan", "sedang", "kuat")
-
-
-class Problem(Exception):
-    """A user-facing failure: the message is shown as is."""
-
-    def __init__(self, message: str, status: int = 400):
-        super().__init__(message)
-        self.status = status
 
 
 @api_pdf_bp.errorhandler(Problem)
@@ -55,12 +44,6 @@ def _read_pdf():
     if not f:
         raise Problem("Pilih file PDF.")
     return f.read(), Path(f.filename).stem
-
-
-@contextmanager
-def _workdir():
-    with tempfile.TemporaryDirectory() as d:
-        yield Path(d)
 
 
 def _page_count(data: bytes) -> int:
@@ -113,14 +96,6 @@ def _pdf_result(data: bytes, default_base: str):
     return {"files": [store_file(data, name, "application/pdf")]}
 
 
-def _zip_of(paths, name: str) -> dict:
-    buf = BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for p in paths:
-            z.write(p, p.name)
-    return store_file(buf.getvalue(), name, "application/zip")
-
-
 @api_pdf_bp.post("/compress")
 def compress():
     f = _uploaded_pdf()
@@ -157,7 +132,7 @@ def open_source():
         return error("Pilih file PDF.")
     name = safe_filename(f.filename)
     if request.form.get("images") == "1" and Path(name).suffix.lower() != ".pdf":
-        with _workdir() as d:
+        with workdir() as d:
             image, out = d / f"image{Path(name).suffix}", d / "out.pdf"
             f.save(image)
             try:
@@ -201,7 +176,7 @@ def _selected_pages(total: int, verb: str) -> list:
 def extract():
     data, stem = _read_pdf()
     pages = _selected_pages(_page_count(data), "diambil")
-    with _workdir() as d:
+    with workdir() as d:
         src, out = d / "source.pdf", d / "out.pdf"
         src.write_bytes(data)
         pdf_utils.extract_pages(src, out, pages)
@@ -215,7 +190,7 @@ def delete():
     pages = _selected_pages(total, "dihapus")
     if len(set(pages)) >= total:
         raise Problem("Tidak bisa menghapus semua halaman.")
-    with _workdir() as d:
+    with workdir() as d:
         src, out = d / "source.pdf", d / "out.pdf"
         src.write_bytes(data)
         pdf_utils.delete_pages(src, out, pages)
@@ -239,7 +214,7 @@ def rotate():
             raise Problem(f"Halaman {page} tidak ada (PDF ini {total} halaman).")
         if angle % 90:
             raise Problem("Sudut putar harus kelipatan 90.")
-    with _workdir() as d:
+    with workdir() as d:
         src, out = d / "source.pdf", d / "out.pdf"
         src.write_bytes(data)
         pdf_utils.rotate_pages(src, out, pairs)
@@ -254,14 +229,14 @@ def split():
     if not raw.isdigit() or int(raw) < 1:
         raise Problem("Halaman per file harus angka minimal 1.")
     per_file = int(raw)
-    with _workdir() as d:
+    with workdir() as d:
         src = d / f"{safe_filename(stem)}.pdf"
         src.write_bytes(data)
         out_dir = d / "split"
         out_dir.mkdir()
         parts = pdf_utils.split_pdf(src, out_dir, per_file)
         files = [store_file(p.read_bytes(), p.name, "application/pdf") for p in parts]
-        archive = _zip_of(parts, output_filename(request.form.get("filename", ""), f"{stem}_split", "zip"))
+        archive = zip_of(parts, output_filename(request.form.get("filename", ""), f"{stem}_split", "zip"))
     return jsonify({"files": files, "zip": archive, "pages": total})
 
 
@@ -281,7 +256,7 @@ def merge():
 
     custom = request.form.get("filename", "")
     base = f"{Path(files[0].filename).stem}_gabungan"
-    with _workdir() as d:
+    with workdir() as d:
         paths = []
         for i, f in enumerate(files, start=1):
             p = d / f"{i:03d}_{safe_filename(Path(f.filename).name)}"  # the prefix keeps the order and prevents duplicate names
@@ -309,22 +284,10 @@ def merge():
                 outs.append(out)
             return jsonify({
                 "files": [store_file(o.read_bytes(), o.name, mime) for o in outs],
-                "zip": _zip_of(outs, output_filename(custom, f"{base}_halaman", "zip")),
+                "zip": zip_of(outs, output_filename(custom, f"{base}_halaman", "zip")),
             })
         except ValueError as e:
             raise Problem(str(e)) from e
-
-
-def _unique_names(names):
-    """Same-named uploads must not overwrite each other: the second a.png becomes a-2.png."""
-    out: list = []
-    for name in names:
-        candidate, n = name, 1
-        while candidate in out:
-            n += 1
-            candidate = f"{Path(name).stem}-{n}{Path(name).suffix}"
-        out.append(candidate)
-    return out
 
 
 @api_pdf_bp.post("/images-to-pdf")
@@ -335,9 +298,9 @@ def images_to_pdf():
     raw_kb = request.form.get("max_kb", "").strip()
     if raw_kb and (not raw_kb.isdigit() or int(raw_kb) < 10):
         raise Problem("Ukuran maks harus angka minimal 10 KB.")
-    with _workdir() as d:
+    with workdir() as d:
         paths = []
-        for f, name in zip(files, _unique_names([safe_filename(Path(f.filename).name) for f in files])):
+        for f, name in zip(files, unique_names([safe_filename(Path(f.filename).name) for f in files])):
             p = d / name
             f.save(p)
             paths.append(p)
@@ -368,9 +331,9 @@ def to_images():
     dpi = int(raw_dpi)
     ext, mime = {"PNG": ("png", "image/png"), "JPEG": ("jpg", "image/jpeg"), "TIFF": ("tiff", "image/tiff")}[fmt]
 
-    with _workdir() as d:
+    with workdir() as d:
         outs = []
-        for f, name in zip(files, _unique_names([safe_filename(Path(f.filename).name) for f in files])):
+        for f, name in zip(files, unique_names([safe_filename(Path(f.filename).name) for f in files])):
             data = f.read()
             _page_count(data)
             src = d / name
@@ -382,7 +345,7 @@ def to_images():
         base = f"{Path(files[0].filename).stem}_pages" if len(files) == 1 else "pdf_pages"
         return jsonify({
             "files": [store_file(o.read_bytes(), o.name, mime) for o in outs],
-            "zip": _zip_of(outs, output_filename(request.form.get("filename", ""), base, "zip")),
+            "zip": zip_of(outs, output_filename(request.form.get("filename", ""), base, "zip")),
         })
 
 
@@ -393,7 +356,7 @@ TEXT_PREVIEW_LIMIT = 200_000
 def text():
     data, stem = _read_pdf()
     _page_count(data)
-    with _workdir() as d:
+    with workdir() as d:
         src, out = d / "source.pdf", d / "text.txt"
         src.write_bytes(data)
         full = pdf_utils.extract_text(src, out)
@@ -421,7 +384,7 @@ def _pdf_date(raw) -> str:
 def info():
     data, stem = _read_pdf()
     total = _page_count(data)
-    with _workdir() as d:
+    with workdir() as d:
         src = d / "source.pdf"
         src.write_bytes(data)
         meta = pdf_utils.pdf_info(src)
@@ -456,7 +419,7 @@ def markdown():
     if not sources:
         raise Problem("Isi teks atau pilih minimal 1 file .md.")
     custom = request.form.get("filename", "")
-    with _workdir() as d:
+    with workdir() as d:
         outs = []
         seen: dict = {}
         try:
@@ -473,7 +436,7 @@ def markdown():
             return jsonify({"files": [store_file(outs[0].read_bytes(), name, "application/pdf")]})
         return jsonify({
             "files": [store_file(o.read_bytes(), o.name, "application/pdf") for o in outs],
-            "zip": _zip_of(outs, output_filename(custom, "markdown_ke-pdf", "zip")),
+            "zip": zip_of(outs, output_filename(custom, "markdown_ke-pdf", "zip")),
         })
 
 
@@ -488,68 +451,36 @@ def sections():
     for label, pages in parts:
         if pages[0] < 1 or pages[-1] > total:
             raise Problem(f"{label}: halaman di luar isi PDF (PDF ini {total} halaman).")
-    with _workdir() as d:
+    with workdir() as d:
         src = d / "source.pdf"
         src.write_bytes(data)
         out_dir = d / "sections"
         out_dir.mkdir()
         outs = []
-        for (_, pages), name in zip(parts, _unique_names([f"{safe_filename(label)[:80]}.pdf" for label, _ in parts])):
+        for (_, pages), name in zip(parts, unique_names([f"{safe_filename(label)[:80]}.pdf" for label, _ in parts])):
             out = out_dir / name
             pdf_utils.extract_pages(src, out, pages)
             outs.append(out)
         return jsonify({
             "files": [store_file(o.read_bytes(), o.name, "application/pdf") for o in outs],
-            "zip": _zip_of(outs, output_filename(request.form.get("filename", ""), f"{stem}_bagian", "zip")),
-        })
-
-
-def _convert_each(convert, suffix: str, mime: str, zip_base: str):
-    """Run convert(upload, workdir, stem, out_path) on every uploaded file. One bad file does not lose the others:
-    it is reported in `failed`. Only when nothing worked is the answer an error."""
-    uploads = [f for f in request.files.getlist("files") if f.filename]
-    if not uploads:
-        raise Problem("Pilih minimal 1 file.")
-    custom = request.form.get("filename", "")
-    ext = suffix.rsplit(".", 1)[-1]
-    # one shared extension, so scan.pdf and scan.png do not end up with the same output name
-    stems = [Path(n).stem for n in _unique_names([f"{safe_filename(Path(f.filename).stem)}.pdf" for f in uploads])]
-    outs, failed = [], []
-    with _workdir() as d:
-        out_dir = d / "out"
-        out_dir.mkdir()
-        for f, stem in zip(uploads, stems):
-            out = out_dir / f"{stem}{suffix}"
-            try:
-                convert(f, d, stem, out)
-                outs.append(out)
-            except Problem as e:
-                failed.append({"name": f.filename, "error": str(e)})
-        if not outs:
-            raise Problem(" ".join(f"{x['name']}: {x['error']}" for x in failed))
-        if len(outs) == 1:
-            name = output_filename(custom, "", ext) if custom.strip() else outs[0].name
-            return jsonify({"files": [store_file(outs[0].read_bytes(), name, mime)], "zip": None, "failed": failed})
-        return jsonify({
-            "files": [store_file(o.read_bytes(), o.name, mime) for o in outs],
-            "zip": _zip_of(outs, output_filename(custom, zip_base, "zip")),
-            "failed": failed,
+            "zip": zip_of(outs, output_filename(request.form.get("filename", ""), f"{stem}_bagian", "zip")),
         })
 
 
 @api_pdf_bp.post("/to-word")
 def to_word():
-    def convert(f, d, stem, out):
+    def convert(f, d):
         data = f.read()
         _page_count(data)
-        src = d / f"{stem}.pdf"
+        src, out = d / "source.pdf", d / "out.docx"
         src.write_bytes(data)
         try:
             pdf_utils.pdf_to_docx(src, out)
         except Exception as e:  # pdf2docx raises all kinds of errors on unusual layouts
             raise Problem(f"Gagal diubah ke Word ({e}).") from e
+        return out.read_bytes(), ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
-    return _convert_each(convert, ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "pdf-ke-word")
+    return jsonify(convert_each(convert, "pdf-ke-word"))
 
 
 def _ocr_each(suffix: str, zip_base: str, images: bool):
@@ -559,10 +490,10 @@ def _ocr_each(suffix: str, zip_base: str, images: bool):
     if not ocr_utils.ocr_available():
         raise Problem("Tesseract/Ghostscript belum terpasang. Pasang: brew install tesseract tesseract-lang ghostscript")
 
-    def convert(f, d, stem, out):
-        src = d / f"{stem}.pdf"
+    def convert(f, d):
+        src, out = d / "source.pdf", d / "out.pdf"
         if images and Path(f.filename).suffix.lower() != ".pdf":
-            image = d / f"{stem}_image"
+            image = d / "image"
             f.save(image)
             try:
                 pdf_utils.images_to_pdf([image], src)
@@ -575,8 +506,9 @@ def _ocr_each(suffix: str, zip_base: str, images: bool):
         ok, message = ocr_utils.ocr_to_searchable_pdf(src, out, language)
         if not ok:
             raise Problem(message)
+        return out.read_bytes(), suffix, "application/pdf"
 
-    return _convert_each(convert, suffix, "application/pdf", zip_base)
+    return jsonify(convert_each(convert, zip_base))
 
 
 @api_pdf_bp.post("/to-pdfa")
@@ -606,7 +538,7 @@ def envelope():
         raise Problem("Isi ukuran amplop dengan angka.")
     if not (10 <= width <= 500 and 10 <= height <= 500):
         raise Problem("Ukuran amplop harus 10-500 mm.")
-    with _workdir() as d:
+    with workdir() as d:
         out = d / "labels.pdf"
         envelope_label.export_pdf(labels, out, width, height)
         result = _pdf_result(out.read_bytes(), "label-amplop")
@@ -628,14 +560,14 @@ def arrange():
     custom = request.form.get("filename", "")
     base = Path(output_filename(custom, f"{sources[0][1]}_diatur", "pdf")).stem
     too_big: list = []
-    with _workdir() as d:
+    with workdir() as d:
         try:
             outs = pdf_utils.arrange_pages([data for data, _ in sources], layout, cuts, d, base, max_bytes, too_big)
         except (ValueError, TypeError) as e:
             raise Problem(str(e)) from e
         return jsonify({
             "files": [store_file(o.read_bytes(), o.name, "application/pdf") for o in outs],
-            "zip": _zip_of(outs, f"{base}.zip") if len(outs) > 1 else None,
+            "zip": zip_of(outs, f"{base}.zip") if len(outs) > 1 else None,
             "pages": len(layout),
             "warning": " ".join(f"{name} masih {human_size(size)}, tidak bisa diperkecil sampai {human_size(max_bytes)}." for name, size in too_big) or None,
         })
