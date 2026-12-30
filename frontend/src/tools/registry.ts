@@ -22,5 +22,10 @@ export const toolPages: Record<string, () => Promise<{ default: Component }>> = 
   'image-compress': () => import('./ImageCompress.vue'),
   'remove-bg': () => import('./RemoveBackground.vue'),
   watermark: () => import('./Watermark.vue'),
+  'video-convert': () => import('./VideoConvert.vue'),
+  'csv-merge': () => import('./CsvMerge.vue'),
+  'text-to-sheet': () => import('./TextToSheet.vue'),
+  qr: () => import('./QrCode.vue'),
+  drive: () => import('./DriveDownload.vue'),
   label: () => import('./EnvelopeLabel.vue'),
 }
