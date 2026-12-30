@@ -10,7 +10,8 @@ echo "bimbim utilities"
 stop_container() { command -v podman >/dev/null 2>&1 && podman compose down; true; }
 stop_agent() {
   if [ -f .run/agent.pid ]; then
-    kill "$(cat .run/agent.pid)" 2>/dev/null
+    # after a reboot the saved pid can belong to another program
+    ps -p "$(cat .run/agent.pid)" -o command= 2>/dev/null | grep -q host_agent.py && kill "$(cat .run/agent.pid)"
     rm -f .run/agent.pid
   fi
   true

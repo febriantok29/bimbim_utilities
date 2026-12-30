@@ -1573,7 +1573,7 @@ def _forward_host_tools():
         reply = requests.request(request.method, agent_url.rstrip("/") + request.full_path.rstrip("?"), data=request.get_data(),
                                  headers=headers, timeout=(3, 900), allow_redirects=False)
     except requests.RequestException:
-        return Response("Agen host tidak menjawab. Tool ini butuh agen di Mac Anda: jalankan ./start.sh --host-tools.", status=503)
+        return Response("Agen di Mac tidak menjawab. Jalankan ./start.sh lagi di Terminal.", status=503)
     out = Response(reply.content, status=reply.status_code, content_type=reply.headers.get("Content-Type", "text/html"))
     if reply.headers.get("Location"):
         out.headers["Location"] = reply.headers["Location"]

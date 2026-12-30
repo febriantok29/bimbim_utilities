@@ -10,8 +10,7 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 usage() {
   cat <<'TXT'
 Pemakaian: ./start.sh [opsi]
-  (tanpa opsi)     nyalakan di container Podman dan buka browser
-  --host-tools     siapkan venv dan nyalakan agen untuk Build & Deploy, Homebrew, Flutter Cleanup
+  (tanpa opsi)     nyalakan semuanya (container Podman + agen Mac untuk Build & Deploy, Homebrew, Flutter Cleanup) dan buka browser
   --local          mode lama tanpa container (venv Python di Mac)
   --no-open        jangan buka browser
   --autostart      nyalakan otomatis tiap login (LaunchAgent)
@@ -20,12 +19,12 @@ Berhenti: ./stop.sh   (./stop.sh --vm juga mematikan VM Podman)
 TXT
 }
 
-MODE=container OPEN=1 HOST_TOOLS=0 AUTOSTART=""
+MODE=container OPEN=1 AUTOSTART=""
 for arg in "$@"; do
   case "$arg" in
     --local) MODE=local ;;
     --no-open) OPEN=0 ;;
-    --host-tools) HOST_TOOLS=1 ;;
+    --host-tools) ;;  # now the default; still accepted so the old command keeps working
     --autostart) AUTOSTART=on ;;
     --no-autostart) AUTOSTART=off ;;
     -h|--help) usage; exit 0 ;;
@@ -43,7 +42,8 @@ if [ "$AUTOSTART" = off ]; then
 fi
 if [ "$AUTOSTART" = on ]; then
   mkdir -p "$RUN" "$(dirname "$PLIST")"
-  # launchd starts with a minimal PATH, so podman (Homebrew) is added explicitly.
+  # launchd starts with a minimal PATH, so podman (Homebrew) is added explicitly. AbandonProcessGroup keeps the host agent
+  # alive after this script exits.
   cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -53,6 +53,7 @@ if [ "$AUTOSTART" = on ]; then
   <key>WorkingDirectory</key><string>$ROOT</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string></dict>
   <key>RunAtLoad</key><true/>
+  <key>AbandonProcessGroup</key><true/>
   <key>StandardOutPath</key><string>$RUN/launchd.log</string>
   <key>StandardErrorPath</key><string>$RUN/launchd.log</string>
 </dict></plist>
@@ -95,8 +96,9 @@ fi
 [ -f "$RUN/agent.token" ] || { umask 077; openssl rand -hex 24 > "$RUN/agent.token"; }
 export HOST_AGENT_TOKEN="$(cat "$RUN/agent.token")"
 
-# --- host agent (optional) ---
-agent_up() { [ -f "$RUN/agent.pid" ] && kill -0 "$(cat "$RUN/agent.pid")" 2>/dev/null; }
+# --- host agent (a failure only warns: the other tools do not need it) ---
+# The command is checked too: after a reboot the saved pid can belong to another program.
+agent_up() { [ -f "$RUN/agent.pid" ] && ps -p "$(cat "$RUN/agent.pid")" -o command= 2>/dev/null | grep -q host_agent.py; }
 agent_start() {
   if [ ! -d .venv ]; then python3 -m venv .venv || return 1; fi
   # shellcheck disable=SC1091
@@ -106,9 +108,21 @@ agent_start() {
   echo "$AGENT_PORT" > "$RUN/agent.port"
   AGENT_PORT="$AGENT_PORT" nohup python host_agent.py >> "$RUN/agent.log" 2>&1 &
   echo $! > "$RUN/agent.pid"
+  for _ in $(seq 1 40); do
+    sleep 0.5
+    agent_up || break
+    curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$AGENT_PORT" && return 0
+  done
+  echo "Agen tidak menyala. Akhir .run/agent.log:"
+  tail -n 5 "$RUN/agent.log"
+  kill "$(cat "$RUN/agent.pid")" 2>/dev/null
+  rm -f "$RUN/agent.pid"
+  return 1
 }
-if [ "$HOST_TOOLS" = 1 ]; then
-  if agent_up; then ok "Agen host sudah menyala"; else step "Menyiapkan agen host (Build & Deploy, Homebrew, Flutter Cleanup)" agent_start || exit 1; fi
+if agent_up; then
+  ok "Agen Mac sudah menyala"
+else
+  step "Menyiapkan agen Mac (Build & Deploy, Homebrew, Flutter Cleanup)" agent_start || warn "Lanjut tanpa tiga tool itu"
 fi
 if [ -f "$RUN/agent.port" ]; then export AGENT_PORT="$(cat "$RUN/agent.port")"; fi
 
@@ -135,7 +149,7 @@ step "Menunggu server siap" wait_ready || exit 1
 echo ""
 echo "Siap: $URL"
 echo "UI baru: $URL/next/"
-agent_up || echo "(Build & Deploy, Homebrew, Flutter Cleanup belum aktif: ./start.sh --host-tools)"
+agent_up || echo "(Build & Deploy, Homebrew, Flutter Cleanup tidak aktif: agen Mac gagal menyala, lihat .run/start.log)"
 echo "Berhenti: ./stop.sh   atau ./stop-vm.sh   (log lengkap: .run/start.log)"
 [ "$OPEN" = 1 ] && open "$URL" 2>/dev/null
 exit 0
