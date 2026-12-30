@@ -7,7 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Optional
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 Color = tuple[int, int, int]
 
@@ -15,15 +15,15 @@ Color = tuple[int, int, int]
 def replace_background(image: Image.Image, source: Color, target: Optional[Color], tolerance: int) -> Image.Image:
     """Swap pixels close to `source` for `target`; target None makes them transparent (RGB kept, alpha 0)."""
     rgba = image.convert("RGBA")
-    pixels = [
-        ((red, green, blue, 0) if target is None else (*target, alpha))
-        if max(abs(red - source[0]), abs(green - source[1]), abs(blue - source[2])) <= tolerance
-        else (red, green, blue, alpha)
-        for red, green, blue, alpha in rgba.getdata()
-    ]
-    result = Image.new("RGBA", rgba.size)
-    result.putdata(pixels)
-    return result
+    rgb, alpha = rgba.convert("RGB"), rgba.getchannel("A")
+    red, green, blue = ImageChops.difference(rgb, Image.new("RGB", rgb.size, source)).split()
+    furthest = ImageChops.lighter(ImageChops.lighter(red, green), blue)  # per pixel, the largest channel difference
+    match = furthest.point([255 if d <= tolerance else 0 for d in range(256)])
+    if target is None:
+        alpha = Image.composite(Image.new("L", rgb.size, 0), alpha, match)
+    else:
+        rgb = Image.composite(Image.new("RGB", rgb.size, target), rgb, match)
+    return Image.merge("RGBA", (*rgb.split(), alpha))
 
 
 def flatten_image(image: Image.Image, background: Color) -> Image.Image:

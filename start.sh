@@ -133,6 +133,7 @@ else
   PORT="$(free_port "${PORT:-5050}")"
 fi
 export PORT
+export TZ="${TZ:-$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')}"
 step "Membangun dan menyalakan container (build pertama bisa beberapa menit)" podman compose up -d --build || exit 1
 
 URL="http://127.0.0.1:$PORT"

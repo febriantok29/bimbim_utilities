@@ -4,8 +4,8 @@ import Message from 'primevue/message'
 import type { StoredFile } from '../lib/files'
 
 defineProps<{ files: StoredFile[]; zip?: StoredFile | null; warning?: string | null }>()
-const isImage = (f: StoredFile) => f.mime.startsWith('image/')
-const gallery = (files: StoredFile[]) => files.length > 1 && files.every((f) => f.mime === 'image/png' || f.mime === 'image/jpeg')
+const isImage = (f: StoredFile) => /^image\/(png|jpeg|webp|gif|bmp)$/.test(f.mime) // what a browser can show; not TIFF
+const gallery = (files: StoredFile[]) => files.length > 1 && files.every(isImage)
 </script>
 
 <template>

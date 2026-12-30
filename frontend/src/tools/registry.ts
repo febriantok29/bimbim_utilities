@@ -18,5 +18,9 @@ export const toolPages: Record<string, () => Promise<{ default: Component }>> = 
   'pdf-to-pdfa': () => import('./PdfToPdfa.vue'),
   ocr: () => import('./Ocr.vue'),
   'pdf-arrange': () => import('./PdfArrange.vue'),
+  'image-convert': () => import('./ImageConvert.vue'),
+  'image-compress': () => import('./ImageCompress.vue'),
+  'remove-bg': () => import('./RemoveBackground.vue'),
+  watermark: () => import('./Watermark.vue'),
   label: () => import('./EnvelopeLabel.vue'),
 }

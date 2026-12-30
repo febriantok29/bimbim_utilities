@@ -15,6 +15,7 @@ from pathlib import Path
 from flask import Flask, Response, flash, redirect, render_template, request, url_for
 
 import api
+import api_image
 import api_pdf
 import registry
 from tools.naming import human_size, output_filename, safe_filename
@@ -39,6 +40,7 @@ from tools import (
 app = Flask(__name__)
 app.register_blueprint(api.api_bp)
 app.register_blueprint(api_pdf.api_pdf_bp)
+app.register_blueprint(api_image.api_image_bp)
 app.secret_key = "bimbim-utilities-dev"
 
 
@@ -1518,7 +1520,7 @@ LOCAL_ONLY_ENDPOINTS = (
     "brew_page", "brew_run", "brew_status",
     "release_page", "release_projects", "release_credentials", "release_credentials_delete", "release_folder", "release_start", "release_status", "release_cancel",
     "api.result_get", "api.result_delete", "api_pdf.thumb",  # generated files and page previews, possibly personal documents
-    "watermark_page",  # ID photos: they may only be sent to this machine, never to a remote host
+    "watermark_page", "api_image.stamp",  # ID photos: they may only be sent to this machine, never to a remote host
 )
 
 

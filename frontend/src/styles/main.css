@@ -141,6 +141,7 @@ button { font: inherit; color: inherit; }
 /* ---------- tool page / notices ---------- */
 .tool-page { padding-top: 12px; }
 .tool-head { display: flex; gap: 18px; align-items: center; margin-bottom: 22px; }
+.tool-head .card-icon { flex-shrink: 0; }
 .tool-head h2 { font-size: 1.5rem; }
 .tool-head p { color: var(--muted); }
 .tool-head .tag { font-size: 0.75rem; color: var(--accent); }
@@ -295,3 +296,15 @@ button { font: inherit; color: inherit; }
 .tile-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .tile-actions .icon-btn { width: 100%; height: 28px; }
 .tile-actions .icon-btn.active { color: var(--accent); }
+
+/* ---------- image tools ---------- */
+.slider { margin: 8px 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-size: 0.82rem; cursor: pointer; }
+.chip:hover { background: var(--hover); }
+.chip code { color: var(--accent); font-family: var(--mono); }
+.bg-canvas { display: block; align-self: flex-start; max-width: 100%; max-height: 60vh; border: 1px solid var(--line); border-radius: var(--radius); cursor: crosshair; }
+.bg-canvas.checker { background: repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
+.color-input { width: 64px; height: 38px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: pointer; }
+.color-input:disabled { opacity: 0.4; cursor: default; }
+.check-field { display: flex; align-items: center; align-self: flex-end; gap: 8px; min-height: 38px; cursor: pointer; }

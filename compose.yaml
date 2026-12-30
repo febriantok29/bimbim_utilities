@@ -9,6 +9,8 @@ services:
       # Loopback only: this is what keeps the personal-document tools (watermark) off the network.
       - "127.0.0.1:${PORT:-5050}:5050"
     environment:
+      # The container clock is UTC otherwise, and the watermark writes the date and time.
+      TZ: "${TZ:-Asia/Jakarta}"
       # Build & Deploy, Homebrew and Flutter Cleanup run on the Mac; the web container forwards them to host_agent.py.
       HOST_AGENT_URL: "http://host.containers.internal:${AGENT_PORT:-5051}"
       HOST_AGENT_TOKEN: "${HOST_AGENT_TOKEN:-}"
