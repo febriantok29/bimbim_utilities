@@ -13,4 +13,9 @@ export const toolPages: Record<string, () => Promise<{ default: Component }>> = 
   'pdf-text': () => import('./PdfText.vue'),
   'pdf-info': () => import('./PdfInfo.vue'),
   'markdown-to-pdf': () => import('./MarkdownToPdf.vue'),
+  'pdf-sections': () => import('./PdfSections.vue'),
+  'pdf-to-word': () => import('./PdfToWord.vue'),
+  'pdf-to-pdfa': () => import('./PdfToPdfa.vue'),
+  ocr: () => import('./Ocr.vue'),
+  label: () => import('./EnvelopeLabel.vue'),
 }
